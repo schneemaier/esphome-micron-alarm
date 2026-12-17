@@ -33,7 +33,6 @@ MicronComponent = micron_ns.class_(
 
 MicronPressAction = micron_ns.class_("MicronPressAction", automation.Action)
 
-CONF_CLOCK2_PIN = "clock2_pin"
 CONF_DATA_IN_PIN = "data_in_pin"
 CONF_DATA_OUT_PIN = "data_out_pin"
 CONF_SIREN_IN_PIN = "siren_in_pin"
@@ -50,7 +49,6 @@ CONF_ZONE_B = "zoneB"
 CONF_ZONE_C = "zoneC"
 CONF_ZONE_D = "zoneD"
 CONF_BEEP_1 = "beep1"
-CONF_BEEP_2 = "beep2"
 CONF_BEEP_3 = "beep3"
 
 CONF_ZONE_1 = "zone1"
@@ -83,11 +81,10 @@ CONFIG_SCHEMA = cv.All(
         {
             cv.GenerateID(): cv.declare_id(MicronComponent),
             cv.Required(CONF_CLOCK_PIN): cv.All(pins.internal_gpio_input_pin_schema),
-            cv.Required(CONF_CLOCK2_PIN): cv.All(pins.internal_gpio_input_pin_schema),
             cv.Required(CONF_DATA_IN_PIN): cv.All(pins.internal_gpio_input_pin_schema),
             cv.Required(CONF_DATA_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
-            cv.Required(CONF_SIREN_IN_PIN): cv.All(pins.internal_gpio_input_pin_schema),
-            cv.Required(CONF_SIREN_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
+            cv.Optional(CONF_SIREN_IN_PIN): cv.All(pins.internal_gpio_input_pin_schema),
+            cv.Optional(CONF_SIREN_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
             cv.Optional(CONF_CONNECTED): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_CONNECTIVITY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -113,9 +110,6 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_BEEP_1): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_SOUND,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
-            ),
-            cv.Optional(CONF_BEEP_2): binary_sensor.binary_sensor_schema(
-                device_class = DEVICE_CLASS_SOUND,
             ),
             cv.Optional(CONF_BEEP_3): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_SOUND,
@@ -184,7 +178,8 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_ZONE_16): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_OCCUPANCY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
-            ),            cv.Optional(CONF_KEYPAD): text_sensor.text_sensor_schema(
+            ),
+            cv.Optional(CONF_KEYPAD): text_sensor.text_sensor_schema(
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
                 icon="mdi:dialpad"
             ),
@@ -195,7 +190,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_SIREN): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_OCCUPANCY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
-            ),    
+            ),
             cv.Optional(CONF_NIGHT_ARMED): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_OCCUPANCY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -218,16 +213,16 @@ async def to_code(config):
 
     pin_clock = await gpio_pin_expression(config[CONF_CLOCK_PIN])
     cg.add(var.set_pin_clock(pin_clock))
-    pin_clock2 = await gpio_pin_expression(config[CONF_CLOCK2_PIN])
-    cg.add(var.set_pin_clock2(pin_clock2))
     pin_data = await gpio_pin_expression(config[CONF_DATA_IN_PIN])
     cg.add(var.set_pin_data(pin_data))
     pin_data_out = await gpio_pin_expression(config[CONF_DATA_OUT_PIN])
     cg.add(var.set_pin_data_out(pin_data_out))
-    pin_siren = await gpio_pin_expression(config[CONF_SIREN_IN_PIN])
-    cg.add(var.set_pin_siren(pin_siren))
-    pin_siren_out = await gpio_pin_expression(config[CONF_SIREN_OUT_PIN])
-    cg.add(var.set_pin_siren_out(pin_siren_out))
+    if CONF_SIREN_IN_PIN in config:
+        pin_siren = await gpio_pin_expression(config[CONF_SIREN_IN_PIN])
+        cg.add(var.set_pin_siren(pin_siren))
+    if CONF_SIREN_OUT_PIN in config:
+        pin_siren_out = await gpio_pin_expression(config[CONF_SIREN_OUT_PIN])
+        cg.add(var.set_pin_siren_out(pin_siren_out))
 
     if CONF_CONNECTED in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_CONNECTED])
@@ -260,10 +255,6 @@ async def to_code(config):
     if CONF_BEEP_1 in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_1])
         cg.add(var.set_beep1_binary_sensor(sens))
-
-    if CONF_BEEP_2 in config:
-        sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_2])
-        cg.add(var.set_beep2_binary_sensor(sens))
 
     if CONF_BEEP_3 in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_3])

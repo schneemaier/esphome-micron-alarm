@@ -100,9 +100,6 @@ micron:
   clock_pin:
     number: D1
     inverted: true
-  clock_pin2:
-    number: D1
-    inverted: true
   data_in_pin: 
     number: D7
     inverted: true

@@ -16,24 +16,21 @@ namespace esphome
     static const uint8_t MICRON_TYPE_8ZONE   = 8;
     static const uint8_t MICRON_TYPE_16ZONE  = 16;
 
-    // TIming variables
+    // Timing variables
     static const uint32_t MICRON_CLOCK_TIMEOUT_MS = 50;
-    static const uint32_t MICRON_MIN_US = 20; // originally it was 100;
-    static const uint32_t MICRON_MAX_MS = 18; // originally it was 30
-    
+    static const uint32_t MICRON_MIN_US = 20;            // Glitch filter (< 200 us minimum valid half-cycle)
+    static const uint32_t MICRON_FRAME_GAP_US = 2500;    // Inter-frame gap (> 325 us intra-frame, < 4450 us 16-zone gap)
+    static const uint8_t MICRON_ID_REQUIRED_FRAMES = 4;  // Consecutive matching frames to lock board type
+
     // Default packet length
-    static const uint8_t MICRON_PACKET_LEN = 5; //was 3 but changed to 5 to support 16 zone version
+    static const uint8_t MICRON_PACKET_LEN = 5; // was 3, changed to 5 to support 16 zone version
     // Frame and packet length size is different for the 8 and 16 Zone versions
     static const uint8_t MICRON_FRAME_SIZE_8ZONE = 24;
     static const uint8_t MICRON_PACKET_LEN_8ZONE = 3;
     static const uint8_t MICRON_FRAME_SIZE_16ZONE = 40;
     static const uint8_t MICRON_PACKET_LEN_16ZONE = 5;
 
-    static const uint8_t MICRON_COMMAND_FRAME_SIZE = 8; // was 7 originally, but 8 bit commands are required
-    // Old values for 8 zone verison
-    // static const uint8_t MICRON_BYTE_HIGH = 1;
-    // static const uint8_t MICRON_BYTE_LOW = 2;
-    // changes for 16 zone support
+    static const uint8_t MICRON_COMMAND_FRAME_SIZE = 8; // 8-bit commands written on first 8 cycles
     static const uint8_t MICRON_BYTE_COMMAND = 0;
     static const uint8_t MICRON_BYTE_DATA_1 = 1;
     static const uint8_t MICRON_BYTE_DATA_2 = 2;
@@ -41,7 +38,7 @@ namespace esphome
     static const uint8_t MICRON_BYTE_DATA_3 = 3;
     static const uint8_t MICRON_BYTE_DATA_4 = 4;
 
-    //Keypad data values
+    // Keypad data values
     static const uint16_t MICRON_KEYPAD_1 = 0x48;
     static const uint16_t MICRON_KEYPAD_2 = 0x28;
     static const uint16_t MICRON_KEYPAD_3 = 0x18;
@@ -58,44 +55,41 @@ namespace esphome
     static const uint16_t MICRON_KEYPAD_F2 = 0x0a;
     static const uint16_t MICRON_KEYPAD_F3 = 0x0b;
 
-    // Zone mask values
-    // currently only the 8 zone versions are identified
-    static const uint32_t MICRON_ZONE_1_MASK = 0x0001;
-    static const uint32_t MICRON_ZONE_2_MASK = 0x0002;
-    static const uint32_t MICRON_ZONE_3_MASK = 0x0004;
-    static const uint32_t MICRON_ZONE_4_MASK = 0x0008;
-    static const uint32_t MICRON_ZONE_5_MASK = 0x0010;
-    static const uint32_t MICRON_ZONE_6_MASK = 0x0020;
-    static const uint32_t MICRON_ZONE_A_MASK = 0x0040;
-    static const uint32_t MICRON_KEY_BEEP_3_MASK = 0x0080;
-    static const uint32_t MICRON_ZONE_7_MASK = 0x0100;
-    static const uint32_t MICRON_ZONE_8_MASK = 0x0200;
-    static const uint32_t MICRON_NIGHT_ARMED_MASK = 0x0400;
-    static const uint32_t MICRON_0800_MASK = 0x0800;
-    static const uint32_t MICRON_BATTERY_MASK = 0x1000;
-    static const uint32_t MICRON_M_MASK = 0x2000;
-    static const uint32_t MICRON_ZONE_B_MASK = 0x4000;
-    static const uint32_t MICRON_KEY_BEEP_1_MASK = 0x8000;
+    // Zone mask values (lower 16 bits: DATA_1 << 8 | DATA_2)
+    static const uint32_t MICRON_ZONE_1_MASK = 0x00000001UL;
+    static const uint32_t MICRON_ZONE_2_MASK = 0x00000002UL;
+    static const uint32_t MICRON_ZONE_3_MASK = 0x00000004UL;
+    static const uint32_t MICRON_ZONE_4_MASK = 0x00000008UL;
+    static const uint32_t MICRON_ZONE_5_MASK = 0x00000010UL;
+    static const uint32_t MICRON_ZONE_6_MASK = 0x00000020UL;
+    static const uint32_t MICRON_ZONE_A_MASK = 0x00000040UL;
+    static const uint32_t MICRON_KEY_BEEP_3_MASK = 0x00000080UL;
+    static const uint32_t MICRON_ZONE_7_MASK = 0x00000100UL;
+    static const uint32_t MICRON_ZONE_8_MASK = 0x00000200UL;
+    static const uint32_t MICRON_NIGHT_ARMED_MASK = 0x00000400UL;
+    static const uint32_t MICRON_0800_MASK = 0x00000800UL;
+    static const uint32_t MICRON_BATTERY_MASK = 0x00001000UL;
+    static const uint32_t MICRON_M_MASK = 0x00002000UL;
+    static const uint32_t MICRON_ZONE_B_MASK = 0x00004000UL;
+    static const uint32_t MICRON_KEY_BEEP_1_MASK = 0x00008000UL;
 
-    // guess for 16 zone versions are identified
-    static const uint32_t MICRON_ZONE_9_MASK = 0x0001;
-    static const uint32_t MICRON_ZONE_10_MASK = 0x0002;
-    static const uint32_t MICRON_ZONE_11_MASK = 0x0004;
-    static const uint32_t MICRON_ZONE_12_MASK = 0x0008;
-    static const uint32_t MICRON_ZONE_13_MASK = 0x0010;
-    static const uint32_t MICRON_ZONE_14_MASK = 0x0020;
-    static const uint32_t MICRON_ZONE_C_MASK = 0x0040;
-    static const uint32_t MICRON_KEY_BEEP_4_MASK = 0x0080;
-    static const uint32_t MICRON_ZONE_15_MASK = 0x0100;
-    static const uint32_t MICRON_ZONE_16_MASK = 0x0200;
-    static const uint32_t MICRON_NIGHT_ARMED2_MASK = 0x0400;
-    static const uint32_t MICRON_08002_MASK = 0x0800;
-    static const uint32_t MICRON_BATTERY2_MASK = 0x1000;
-    static const uint32_t MICRON_M2_MASK = 0x2000;
-    static const uint32_t MICRON_ZONE_D_MASK = 0x4000;
-    static const uint32_t MICRON_KEY_BEEP_5_MASK = 0x8000;
-
-    static const uint16_t MICRON_SIREN_MASK = 0x0001;
+    // Upper 16 bits for 16-zone version (DATA_3 << 24 | DATA_4 << 16)
+    static const uint32_t MICRON_ZONE_9_MASK = 0x00010000UL;
+    static const uint32_t MICRON_ZONE_10_MASK = 0x00020000UL;
+    static const uint32_t MICRON_ZONE_11_MASK = 0x00040000UL;
+    static const uint32_t MICRON_ZONE_12_MASK = 0x00080000UL;
+    static const uint32_t MICRON_ZONE_13_MASK = 0x00100000UL;
+    static const uint32_t MICRON_ZONE_14_MASK = 0x00200000UL;
+    static const uint32_t MICRON_ZONE_C_MASK = 0x00400000UL;
+    static const uint32_t MICRON_KEY_BEEP_4_MASK = 0x00800000UL;
+    static const uint32_t MICRON_ZONE_15_MASK = 0x01000000UL;
+    static const uint32_t MICRON_ZONE_16_MASK = 0x02000000UL;
+    static const uint32_t MICRON_NIGHT_ARMED2_MASK = 0x04000000UL;
+    static const uint32_t MICRON_08002_MASK = 0x08000000UL;
+    static const uint32_t MICRON_BATTERY2_MASK = 0x10000000UL;
+    static const uint32_t MICRON_M2_MASK = 0x20000000UL;
+    static const uint32_t MICRON_ZONE_D_MASK = 0x40000000UL;
+    static const uint32_t MICRON_KEY_BEEP_5_MASK = 0x80000000UL;
 
     static const uint32_t MICRON_MAX_COMMAND_DELAY_MS = 240;
 
@@ -103,120 +97,115 @@ namespace esphome
     std::vector<uint8_t> keys_to_commands(const std::string &keys);
 
     struct MicronPacket {
-      uint8_t command;
-      //uint16_t status;
-      // status is changed to 32bit to support 16 zone version
-      uint32_t status;
+      uint8_t command = 0;
+      // status is 32-bit to support 16-zone version
+      uint32_t status = 0;
     };
 
     class MicronDataProcessor {
     public:
-      void next(uint32_t ms);
-      void write(ISRInternalGPIOPin *pin_data_out);
-      bool decode(uint32_t ms, bool data, int8_t frame_size);
-      MicronPacket *packet = new MicronPacket;
-      uint8_t command_out = 0;
-      uint8_t command_repeat = 0;
-      uint8_t remaining_command_writes = 0;
+      void start_frame(ISRInternalGPIOPin *pin_data_out);
+      void write_bit(ISRInternalGPIOPin *pin_data_out);
+      void release_write(ISRInternalGPIOPin *pin_data_out);
+      bool read_bit(bool data, uint8_t frame_size);
+      uint8_t IRAM_ATTR bit_count() const { return this->read_bits_; }
+
+      MicronPacket packet;
+      volatile uint8_t command_out = 0;
+      volatile uint8_t command_repeat = 0;
 
     protected:
-      uint8_t buffer_[MICRON_PACKET_LEN_16ZONE]; // reserved for the 16 zone version 
-      int num_bits_ = 0;
-      uint32_t prev_ms_;
+      uint8_t buffer_[MICRON_PACKET_LEN_16ZONE]{0}; // reserved for the 16-zone version
+      uint8_t read_bits_ = 0;
+      uint8_t write_bits_ = 0;
+      uint8_t active_command_ = 0;
+      bool writing_active_ = false;
     };
 
     struct MicronStore {
     public:
-      uint8_t command;
-      //uint16_t status;
-      // status is changed to 32bit to support 16 zone version
-      uint32_t status;
-      uint16_t siren; //bit 0 will store siren input status
+      volatile uint8_t command = 0;
+      // status is 32-bit to support 16-zone version
+      volatile uint32_t status = 0;
 
-      uint32_t interrupts = 0;
-      uint32_t bits_received = 0;
-      uint32_t packet_interrupts = 0;
-      uint32_t packet_bits = 0;
-      uint32_t packets_received = 0;
-      uint32_t packets_with_interference = 0;
-      uint32_t commands_sent = 0;
-      uint8_t alarm_board_type = MICRON_TYPE_UNKNOWN;
-      uint8_t frame_size = 0;
-      // variables used to identify the bord type
-      uint8_t id_cycle_count = 4; // 4 cycles are used to identify the board type
-      uint8_t id_clock_count = 0; // count of clock cycles per packet
+      volatile uint32_t interrupts = 0;
+      volatile uint32_t glitches = 0;
+      volatile uint32_t bits_received = 0;
+      volatile uint32_t packets_received = 0;
+      volatile uint32_t packets_with_interference = 0;
+      volatile uint32_t commands_sent = 0;
+      volatile uint8_t alarm_board_type = MICRON_TYPE_UNKNOWN;
+      volatile uint8_t frame_size = 0;
+      // variables used to identify the board type
+      volatile uint8_t id_candidate_bits = 0;
+      volatile uint8_t id_match_count = 0;
 
-      uint32_t last_packet_ms;
+      volatile uint32_t last_packet_ms = 0;
 
-      void setup(InternalGPIOPin *pin_clock, InternalGPIOPin *pin_clock2, InternalGPIOPin *pin_data, InternalGPIOPin *pin_data_out, InternalGPIOPin *pin_siren, InternalGPIOPin *pin_siren_out);
-      void setupFall(InternalGPIOPin *pin_clock);
-      void setupRise(InternalGPIOPin *pin_clock2);
+      void setup(InternalGPIOPin *pin_clock, InternalGPIOPin *pin_data, InternalGPIOPin *pin_data_out);
       void write(uint8_t command, uint8_t repeat = 1);
-      static void interruptFall(MicronStore *arg);
-      static void interruptRise(MicronStore *arg);
-      static void interruptID(MicronStore *arg);
+      static void interrupt(MicronStore *arg);
 
       MicronDataProcessor processor_;
     protected:
       ISRInternalGPIOPin pin_clock_;
-      ISRInternalGPIOPin pin_clock2_;
       ISRInternalGPIOPin pin_data_;
       ISRInternalGPIOPin pin_data_out_;
-      ISRInternalGPIOPin pin_siren_;
-      ISRInternalGPIOPin pin_siren_out_;
 
+      uint32_t last_edge_us_ = 0;
+      uint32_t packet_interference_edges_ = 0;
+      bool initialized_ = false;
+      bool synced_ = false;
+      bool last_clock_active_ = false;
 
-      uint32_t last_interrupt_us_;
-
-      void set_data_(MicronPacket *packet);
+      void set_data_(const MicronPacket &packet);
     };
 
     class MicronComponent : public PollingComponent
     {
     public:
       void set_pin_clock(InternalGPIOPin *pin_clock) { pin_clock_ = pin_clock; }
-      void set_pin_clock2(InternalGPIOPin *pin_clock2) { pin_clock2_ = pin_clock2; }
       void set_pin_data(InternalGPIOPin *pin_data) { pin_data_ = pin_data; }
       void set_pin_data_out(InternalGPIOPin *pin_data_out) { pin_data_out_ = pin_data_out; }
       void set_pin_siren(InternalGPIOPin *pin_siren) { pin_siren_ = pin_siren; }
       void set_pin_siren_out(InternalGPIOPin *pin_siren_out) { pin_siren_out_ = pin_siren_out; }
 
-      void set_connected_binary_sensor(binary_sensor::BinarySensor  *connected_binary_sensor) { connected_binary_sensor_ = connected_binary_sensor; }
+      void set_connected_binary_sensor(binary_sensor::BinarySensor *connected_binary_sensor) { connected_binary_sensor_ = connected_binary_sensor; }
 
-      void set_m_binary_sensor(binary_sensor::BinarySensor  *m_binary_sensor) { m_binary_sensor_ = m_binary_sensor; }
-      void set_battery_binary_sensor(binary_sensor::BinarySensor  *battery_binary_sensor) { battery_binary_sensor_ = battery_binary_sensor; }
-      void set_zonea_binary_sensor(binary_sensor::BinarySensor  *zonea_binary_sensor) { zonea_binary_sensor_ = zonea_binary_sensor; }
-      void set_zoneb_binary_sensor(binary_sensor::BinarySensor  *zoneb_binary_sensor) { zoneb_binary_sensor_ = zoneb_binary_sensor; }
-      void set_zonec_binary_sensor(binary_sensor::BinarySensor  *zonec_binary_sensor) { zonec_binary_sensor_ = zonec_binary_sensor; }
-      void set_zoned_binary_sensor(binary_sensor::BinarySensor  *zoned_binary_sensor) { zoned_binary_sensor_ = zoned_binary_sensor; }
+      void set_m_binary_sensor(binary_sensor::BinarySensor *m_binary_sensor) { m_binary_sensor_ = m_binary_sensor; }
+      void set_battery_binary_sensor(binary_sensor::BinarySensor *battery_binary_sensor) { battery_binary_sensor_ = battery_binary_sensor; }
+      void set_zonea_binary_sensor(binary_sensor::BinarySensor *zonea_binary_sensor) { zonea_binary_sensor_ = zonea_binary_sensor; }
+      void set_zoneb_binary_sensor(binary_sensor::BinarySensor *zoneb_binary_sensor) { zoneb_binary_sensor_ = zoneb_binary_sensor; }
+      void set_zonec_binary_sensor(binary_sensor::BinarySensor *zonec_binary_sensor) { zonec_binary_sensor_ = zonec_binary_sensor; }
+      void set_zoned_binary_sensor(binary_sensor::BinarySensor *zoned_binary_sensor) { zoned_binary_sensor_ = zoned_binary_sensor; }
 
-      void set_beep1_binary_sensor(binary_sensor::BinarySensor  *beep1_binary_sensor) { beep1_binary_sensor_ = beep1_binary_sensor; }
-      void set_beep3_binary_sensor(binary_sensor::BinarySensor  *beep3_binary_sensor) { beep3_binary_sensor_ = beep3_binary_sensor; }
+      void set_beep1_binary_sensor(binary_sensor::BinarySensor *beep1_binary_sensor) { beep1_binary_sensor_ = beep1_binary_sensor; }
+      void set_beep3_binary_sensor(binary_sensor::BinarySensor *beep3_binary_sensor) { beep3_binary_sensor_ = beep3_binary_sensor; }
 
-      void set_zone1_binary_sensor(binary_sensor::BinarySensor  *zone1_binary_sensor) { zone1_binary_sensor_ = zone1_binary_sensor; }
-      void set_zone2_binary_sensor(binary_sensor::BinarySensor  *zone2_binary_sensor) { zone2_binary_sensor_ = zone2_binary_sensor; }
-      void set_zone3_binary_sensor(binary_sensor::BinarySensor  *zone3_binary_sensor) { zone3_binary_sensor_ = zone3_binary_sensor; }
-      void set_zone4_binary_sensor(binary_sensor::BinarySensor  *zone4_binary_sensor) { zone4_binary_sensor_ = zone4_binary_sensor; }
-      void set_zone5_binary_sensor(binary_sensor::BinarySensor  *zone5_binary_sensor) { zone5_binary_sensor_ = zone5_binary_sensor; }
-      void set_zone6_binary_sensor(binary_sensor::BinarySensor  *zone6_binary_sensor) { zone6_binary_sensor_ = zone6_binary_sensor; }
-      void set_zone7_binary_sensor(binary_sensor::BinarySensor  *zone7_binary_sensor) { zone7_binary_sensor_ = zone7_binary_sensor; }
-      void set_zone8_binary_sensor(binary_sensor::BinarySensor  *zone8_binary_sensor) { zone8_binary_sensor_ = zone8_binary_sensor; }
+      void set_zone1_binary_sensor(binary_sensor::BinarySensor *zone1_binary_sensor) { zone1_binary_sensor_ = zone1_binary_sensor; }
+      void set_zone2_binary_sensor(binary_sensor::BinarySensor *zone2_binary_sensor) { zone2_binary_sensor_ = zone2_binary_sensor; }
+      void set_zone3_binary_sensor(binary_sensor::BinarySensor *zone3_binary_sensor) { zone3_binary_sensor_ = zone3_binary_sensor; }
+      void set_zone4_binary_sensor(binary_sensor::BinarySensor *zone4_binary_sensor) { zone4_binary_sensor_ = zone4_binary_sensor; }
+      void set_zone5_binary_sensor(binary_sensor::BinarySensor *zone5_binary_sensor) { zone5_binary_sensor_ = zone5_binary_sensor; }
+      void set_zone6_binary_sensor(binary_sensor::BinarySensor *zone6_binary_sensor) { zone6_binary_sensor_ = zone6_binary_sensor; }
+      void set_zone7_binary_sensor(binary_sensor::BinarySensor *zone7_binary_sensor) { zone7_binary_sensor_ = zone7_binary_sensor; }
+      void set_zone8_binary_sensor(binary_sensor::BinarySensor *zone8_binary_sensor) { zone8_binary_sensor_ = zone8_binary_sensor; }
 
-      void set_zone9_binary_sensor(binary_sensor::BinarySensor  *zone9_binary_sensor) { zone9_binary_sensor_ = zone9_binary_sensor; }
-      void set_zone10_binary_sensor(binary_sensor::BinarySensor  *zone10_binary_sensor) { zone10_binary_sensor_ = zone10_binary_sensor; }
-      void set_zone11_binary_sensor(binary_sensor::BinarySensor  *zone11_binary_sensor) { zone11_binary_sensor_ = zone11_binary_sensor; }
-      void set_zone12_binary_sensor(binary_sensor::BinarySensor  *zone12_binary_sensor) { zone12_binary_sensor_ = zone12_binary_sensor; }
-      void set_zone13_binary_sensor(binary_sensor::BinarySensor  *zone13_binary_sensor) { zone13_binary_sensor_ = zone13_binary_sensor; }
-      void set_zone14_binary_sensor(binary_sensor::BinarySensor  *zone14_binary_sensor) { zone14_binary_sensor_ = zone14_binary_sensor; }
-      void set_zone15_binary_sensor(binary_sensor::BinarySensor  *zone15_binary_sensor) { zone15_binary_sensor_ = zone15_binary_sensor; }
-      void set_zone16_binary_sensor(binary_sensor::BinarySensor  *zone16_binary_sensor) { zone16_binary_sensor_ = zone16_binary_sensor; }
+      void set_zone9_binary_sensor(binary_sensor::BinarySensor *zone9_binary_sensor) { zone9_binary_sensor_ = zone9_binary_sensor; }
+      void set_zone10_binary_sensor(binary_sensor::BinarySensor *zone10_binary_sensor) { zone10_binary_sensor_ = zone10_binary_sensor; }
+      void set_zone11_binary_sensor(binary_sensor::BinarySensor *zone11_binary_sensor) { zone11_binary_sensor_ = zone11_binary_sensor; }
+      void set_zone12_binary_sensor(binary_sensor::BinarySensor *zone12_binary_sensor) { zone12_binary_sensor_ = zone12_binary_sensor; }
+      void set_zone13_binary_sensor(binary_sensor::BinarySensor *zone13_binary_sensor) { zone13_binary_sensor_ = zone13_binary_sensor; }
+      void set_zone14_binary_sensor(binary_sensor::BinarySensor *zone14_binary_sensor) { zone14_binary_sensor_ = zone14_binary_sensor; }
+      void set_zone15_binary_sensor(binary_sensor::BinarySensor *zone15_binary_sensor) { zone15_binary_sensor_ = zone15_binary_sensor; }
+      void set_zone16_binary_sensor(binary_sensor::BinarySensor *zone16_binary_sensor) { zone16_binary_sensor_ = zone16_binary_sensor; }
 
-      void set_keypad_text_sensor(text_sensor::TextSensor  *keypad_text_sensor) { keypad_text_sensor_ = keypad_text_sensor; }
-      void set_status_text_sensor(text_sensor::TextSensor  *status_text_sensor) { status_text_sensor_ = status_text_sensor; }
-      void set_siren_binary_sensor(binary_sensor::BinarySensor  *siren_binary_sensor) { siren_binary_sensor_ = siren_binary_sensor; }
-      
-      void set_night_binary_sensor(binary_sensor::BinarySensor  *night_binary_sensor) { night_binary_sensor_ = night_binary_sensor; }
-      void set_test2_binary_sensor(binary_sensor::BinarySensor  *test2_binary_sensor) { test2_binary_sensor_ = test2_binary_sensor; }
+      void set_keypad_text_sensor(text_sensor::TextSensor *keypad_text_sensor) { keypad_text_sensor_ = keypad_text_sensor; }
+      void set_status_text_sensor(text_sensor::TextSensor *status_text_sensor) { status_text_sensor_ = status_text_sensor; }
+      void set_siren_binary_sensor(binary_sensor::BinarySensor *siren_binary_sensor) { siren_binary_sensor_ = siren_binary_sensor; }
+
+      void set_night_binary_sensor(binary_sensor::BinarySensor *night_binary_sensor) { night_binary_sensor_ = night_binary_sensor; }
+      void set_test2_binary_sensor(binary_sensor::BinarySensor *test2_binary_sensor) { test2_binary_sensor_ = test2_binary_sensor; }
 
       uint8_t last_command();
 
@@ -233,12 +222,11 @@ namespace esphome
       float get_setup_priority() const override;
     protected:
       MicronStore store_;
-      InternalGPIOPin *pin_clock_;
-      InternalGPIOPin *pin_clock2_;
-      InternalGPIOPin *pin_data_;
-      InternalGPIOPin *pin_data_out_;
-      InternalGPIOPin *pin_siren_;
-      InternalGPIOPin *pin_siren_out_;
+      InternalGPIOPin *pin_clock_{nullptr};
+      InternalGPIOPin *pin_data_{nullptr};
+      InternalGPIOPin *pin_data_out_{nullptr};
+      InternalGPIOPin *pin_siren_{nullptr};
+      InternalGPIOPin *pin_siren_out_{nullptr};
 
       binary_sensor::BinarySensor *connected_binary_sensor_{nullptr};
 
@@ -277,10 +265,11 @@ namespace esphome
       binary_sensor::BinarySensor *test2_binary_sensor_{nullptr};
 
       Deduplicator<uint8_t> command_dedupe_;
-      Deduplicator<uint16_t> status_dedupe_;
+      Deduplicator<uint32_t> status_dedupe_;
 
       uint32_t last_command_ms_ = 0;
       uint8_t last_command_ = 0;
+      bool board_identified_logged_ = false;
       std::queue<uint8_t> command_queue_;
     };
 

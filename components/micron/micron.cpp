@@ -38,265 +38,207 @@ namespace esphome
       return commands;
     }
 
-    void IRAM_ATTR MicronDataProcessor::next(uint32_t ms) {
-      // check if a new message has started, based on time since previous bit
-      if ((ms - this->prev_ms_) > MICRON_MAX_MS) {
-        this->num_bits_ = 0;
-
-        if (this->command_repeat > 0) {
-          // more repeats. restart write bits
-          this->remaining_command_writes = MICRON_COMMAND_FRAME_SIZE; // + 1; 
-        }
+    void IRAM_ATTR MicronDataProcessor::start_frame(ISRInternalGPIOPin *pin_data_out) {
+      if (this->writing_active_) {
+        pin_data_out->digital_write(false);
+        this->writing_active_ = false;
       }
 
-      this->prev_ms_ = ms;
+      this->read_bits_ = 0;
+      this->write_bits_ = 0;
+      for (uint8_t i = 0; i < MICRON_PACKET_LEN_16ZONE; i++) {
+        this->buffer_[i] = 0;
+      }
+
+      if (this->command_repeat > 0) {
+        this->active_command_ = this->command_out;
+        this->writing_active_ = true;
+      }
     }
 
-    void IRAM_ATTR MicronDataProcessor::write(ISRInternalGPIOPin *pin_data_out) {
-
-      if (this->remaining_command_writes > 0) {
-        // some bits to write remaining
-
-        if (this->num_bits_ < MICRON_COMMAND_FRAME_SIZE) {
-          uint8_t bit_mask = 1 << (MICRON_COMMAND_FRAME_SIZE - this->num_bits_ - 1);
-          bool out_bit = (this->command_out & bit_mask) == bit_mask;
-
+    void IRAM_ATTR MicronDataProcessor::write_bit(ISRInternalGPIOPin *pin_data_out) {
+      if (this->writing_active_) {
+        if (this->write_bits_ < MICRON_COMMAND_FRAME_SIZE) {
+          uint8_t bit_mask = static_cast<uint8_t>(1U << (MICRON_COMMAND_FRAME_SIZE - 1 - this->write_bits_));
+          bool out_bit = (this->active_command_ & bit_mask) != 0;
           pin_data_out->digital_write(out_bit);
+          this->write_bits_++;
         } else {
-          // turn back data to 0
+          // 9th falling edge (after 8 command cycles): release data line and finish repeat
           pin_data_out->digital_write(false);
-
-          if (this->command_repeat > 0)
+          this->writing_active_ = false;
+          if (this->command_repeat > 0) {
             this->command_repeat--;
+          }
         }
-
-        this->remaining_command_writes--;
       } else {
         pin_data_out->digital_write(false);
       }
-
-      //pin_data_out->digital_write(this->num_bits_ % 2 == 0);
     }
 
-    bool IRAM_ATTR MicronDataProcessor::decode(uint32_t ms, bool data, int8_t frame_size) {
-
-      // number of bits received is basically the "state"
-      if (this->num_bits_ < frame_size) {
-        // store it while it fits
-        int idx = this->num_bits_ / 8;
-        this->buffer_[idx] = (this->buffer_[idx] << 1) | (data ? 1 : 0);
-        this->num_bits_++;
-
-        // are we done yet?
-        if (this->num_bits_ == frame_size) {
-
-          this->packet->command = this->buffer_[MICRON_BYTE_COMMAND] ; // >> 1; I think i need 8 bits in the commands
-          if (frame_size == MICRON_FRAME_SIZE_8ZONE) {
-            this->buffer_[MICRON_BYTE_DATA_3] = 0;
-            this->buffer_[MICRON_BYTE_DATA_4] = 0;
-          }
-          this->packet->status = this->buffer_[MICRON_BYTE_DATA_3] << 24 | this->buffer_[MICRON_BYTE_DATA_4] << 16 | this->buffer_[MICRON_BYTE_DATA_1] << 8 | this->buffer_[MICRON_BYTE_DATA_2];
-
-          return true;
+    void IRAM_ATTR MicronDataProcessor::release_write(ISRInternalGPIOPin *pin_data_out) {
+      pin_data_out->digital_write(false);
+      if (this->writing_active_) {
+        this->writing_active_ = false;
+        if (this->command_repeat > 0) {
+          this->command_repeat--;
         }
       }
+    }
+
+    bool IRAM_ATTR MicronDataProcessor::read_bit(bool data, uint8_t frame_size) {
+      if (this->read_bits_ < MICRON_FRAME_SIZE_16ZONE) {
+        uint8_t idx = this->read_bits_ / 8;
+        this->buffer_[idx] = static_cast<uint8_t>((this->buffer_[idx] << 1) | (data ? 1 : 0));
+      }
+
+      if (this->read_bits_ < 255) {
+        this->read_bits_++;
+      }
+
+      if (frame_size > 0 && this->read_bits_ == frame_size) {
+        this->packet.command = this->buffer_[MICRON_BYTE_COMMAND];
+        if (frame_size == MICRON_FRAME_SIZE_8ZONE) {
+          this->packet.status =
+            (static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_1]) << 8) |
+            static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_2]);
+        } else {
+          this->packet.status =
+            (static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_3]) << 24) |
+            (static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_4]) << 16) |
+            (static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_1]) << 8) |
+            static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_2]);
+        }
+        return true;
+      }
+
       return false;
     }
 
-    void MicronStore::setup(InternalGPIOPin *pin_clock, InternalGPIOPin *pin_clock2, InternalGPIOPin *pin_data, InternalGPIOPin *pin_data_out, InternalGPIOPin *pin_siren, InternalGPIOPin *pin_siren_out) {
+    void MicronStore::setup(InternalGPIOPin *pin_clock, InternalGPIOPin *pin_data, InternalGPIOPin *pin_data_out) {
       pin_clock->setup();
-      pin_clock2->setup();
       pin_data->setup();
       pin_data_out->setup();
-      pin_siren->setup();
-      pin_siren_out->setup();
+      pin_data_out->digital_write(false);
+
       this->pin_clock_ = pin_clock->to_isr();
-      this->pin_clock2_ = pin_clock2->to_isr();
       this->pin_data_ = pin_data->to_isr();
       this->pin_data_out_ = pin_data_out->to_isr();
-      this->pin_siren_ = pin_siren->to_isr();
-      this->pin_siren_out_ = pin_siren_out->to_isr();
-      // Writing command and reading status should be on falling edge, however reading the commands from the keyboard
-      // should happen on rising edge
-      // TODO: create a separate interrupt routing just for reading keyboard commands
-      //pin_clock->attach_interrupt(MicronStore::interrupt, this, gpio::INTERRUPT_FALLING_EDGE);
-      //pin_clock->attach_interrupt(MicronStore::interrupt, this, gpio::INTERRUPT_RISING_EDGE);
-      // TEST: Doing both edges to support both sending and receiving commands
-      //pin_clock->attach_interrupt(MicronStore::interrupt, this, gpio::INTERRUPT_ANY_EDGE);
-      pin_clock->attach_interrupt(MicronStore::interruptID, this, gpio::INTERRUPT_FALLING_EDGE);
-    }
 
-    void MicronStore::setupFall(InternalGPIOPin *pin_clock) {
-      pin_clock->attach_interrupt(MicronStore::interruptFall, this, gpio::INTERRUPT_FALLING_EDGE);
-    }
-
-    void MicronStore::setupRise(InternalGPIOPin *pin_clock2) {
-      pin_clock2->attach_interrupt(MicronStore::interruptRise, this, gpio::INTERRUPT_RISING_EDGE);
+      // Single interrupt pin handling both clock edges:
+      // On the physical wire, clock idles HIGH; each cycle starts with a falling edge
+      // (write user command during first 8 cycles) and ends with a rising edge (read bus data).
+      // With clock_pin configured as inverted: true, pin_clock_.digital_read() is:
+      //   false when idle / after physical rising edge  -> READ data
+      //   true  after physical falling edge             -> WRITE user data (cycles 0..7)
+      pin_clock->attach_interrupt(MicronStore::interrupt, this, gpio::INTERRUPT_ANY_EDGE);
     }
 
     void MicronStore::write(uint8_t command, uint8_t repeat) {
+      InterruptLock lock;
       this->processor_.command_out = command;
       this->processor_.command_repeat = repeat;
       this->commands_sent++;
-      //this->processor_.remaining_command_writes = MICRON_COMMAND_FRAME_SIZE + 1;
     }
 
-    void IRAM_ATTR MicronStore::interruptID(MicronStore *arg) {
-      // This is to idenitfy the Micro alarm zone number
-      uint32_t now_us = micros();
-      //bool clock_bit = arg->pin_clock_.digital_read();
-      if ((now_us - arg->last_interrupt_us_) < MICRON_MIN_US) {
-        //too shorter delay between interrupts.
-        // this is caused by us sending command back to the panel,
-        // which seems to cause and issue on the clock line
-        return;
-      }
-      ESP_LOGD(TAG, "Clock bit: %d Cycle: %d", arg->id_clock_count, arg->id_cycle_count);
-      arg->id_clock_count++;
-      //ESP_LOGD(TAG, "now: %d, last: %d, max: %d", now_us, arg->last_interrupt_us_, MICRON_MAX_MS * 1000);
-      if ((now_us - arg->last_interrupt_us_)  > (MICRON_MAX_MS * 1000)) {
-        ESP_LOGD(TAG, "Cycle complete, cycle: %d, clock: %d", arg->id_cycle_count, arg->id_clock_count);
-        arg->id_cycle_count--;
-        if (arg->id_cycle_count == 0) {
-          if (arg->id_clock_count == MICRON_FRAME_SIZE_8ZONE) {
-            arg->alarm_board_type = MICRON_TYPE_8ZONE;
-            arg->frame_size = MICRON_FRAME_SIZE_8ZONE;
-            ESP_LOGD(TAG, "8 Zone");
-          }
-          else if (arg->id_clock_count == MICRON_FRAME_SIZE_16ZONE) {
-            arg->alarm_board_type = MICRON_TYPE_16ZONE;
-            arg->frame_size = MICRON_FRAME_SIZE_16ZONE;
-            ESP_LOGD(TAG, "16 Zone");
-          }
-          else {
-            // identification failed, let's retry
-            arg->id_cycle_count = 4;
-            arg->id_clock_count = 0;
-            ESP_LOGD(TAG, "Failed");
-          }
-          //if (arg->alarm_board_type != MICRON_TYPE_UNKNOWN) {
-            //change interrupt settings
-          //  pin_clock_->attach_interrupt(MicronStore::interruptFall, this, gpio::INTERRUPT_FALLING_EDGE);
-          //  pin_clock2_->attach_interrupt(MicronStore::interruptRise, this, gpio::INTERRUPT_RISING_EDGE);
-          //}
-
-        }
-        arg->id_clock_count = 0;
-      }
-      arg->last_interrupt_us_ = now_us;
-      //ESP_LOGD(TAG, "Last int: %d", arg->last_interrupt_us_);
-    }
-
-
-    void IRAM_ATTR MicronStore::interruptFall(MicronStore *arg) {
-      // Falling edge interrupt
-      arg->interrupts++;
-      arg->packet_interrupts++;
-
-      uint32_t now_us = micros();
-
-      if ((now_us - arg->last_interrupt_us_) < MICRON_MIN_US) {
-        //too shorter delay between interrupts.
-        // this is caused by us sending command back to the panel,
-        // which seems to cause and issue on the clock line
-        return;
-      }
-      arg->last_interrupt_us_ = now_us;
-      
-      auto now_ms = millis();
-      arg->processor_.next(now_ms);
-      // write command
-      arg->processor_.write(&arg->pin_data_out_);
-      bool data_bit = arg->pin_data_.digital_read();
-      arg->bits_received++;
-      arg->packet_bits++;
-      //ESP_LOGD(TAG, "PAcketBits: %d, Data: %d", arg->packet_bits, data_bit);
-      if (arg->processor_.decode(now_ms, data_bit, arg->frame_size)) {
-        //ESP_LOGD(TAG, "DECODE RETURNED TRUE, %d", arg->packet_bits);
-        arg->last_packet_ms = now_ms;
-        arg->packets_received++;
-        if (arg->packet_interrupts > arg->packet_bits) {
-          arg->packets_with_interference++;
-        }
-        arg->packet_interrupts = 0;
-        arg->packet_bits = 0;
-        arg->set_data_(arg->processor_.packet);
-      }
-
-      data_bit = arg->pin_siren_.digital_read();
-      if (data_bit) {
-        arg->siren = 0x0001;
-      }
-      else {
-        arg->siren = 0x0000;
-      }
-    }
-
-    void IRAM_ATTR MicronStore::interruptRise(MicronStore *arg) {
-      uint32_t now_us = micros();
-      // TBD rising edge to read keyboard input
-    }
-/*    
     void IRAM_ATTR MicronStore::interrupt(MicronStore *arg) {
-      arg->interrupts++;
-      arg->packet_interrupts++;
-
       uint32_t now_us = micros();
-      bool clock_bit = arg->pin_clock_.digital_read();
+      bool clock_active = arg->pin_clock_.digital_read();
       bool data_bit = arg->pin_data_.digital_read();
 
-      if ((now_us - arg->last_interrupt_us_) < MICRON_MIN_US) {
-        //too shorter delay between interrupts.
-        // this is caused by us sending command back to the panel,
-        // which seems to cause and issue on the clock line
+      arg->interrupts++;
+
+      if (!arg->initialized_) {
+        arg->last_edge_us_ = now_us;
+        arg->last_clock_active_ = clock_active;
+        arg->initialized_ = true;
+        arg->synced_ = false;
         return;
       }
-      // Read clock value:
-      //  low -> falling edge -> Sens command, count number of clock cycles
-      //  high -> rising edge) -> read bits
-      // First idenitfy if the connected panel is 8 or 16 Zone. To do this we have to count the clock cycles: 24 -> 8 Zone, 40 -> 16 Zone
-      // real work happens here
-      auto now_ms = millis();
-      if (clock_bit) {
-        // on rising edge
-        // data read happens here
-        // bool data_bit = arg->pin_data_.digital_read();
+
+      uint32_t dt_us = now_us - arg->last_edge_us_;
+      if (dt_us < MICRON_MIN_US) {
+        // Too short delay between interrupts (ringing/glitch, e.g. from driving data_out)
+        arg->glitches++;
+        return;
+      }
+
+      bool new_frame = dt_us > MICRON_FRAME_GAP_US;
+
+      if (!new_frame && clock_active == arg->last_clock_active_) {
+        // Same level seen twice within one frame (missed narrow edge or glitch)
+        arg->glitches++;
+        arg->packet_interference_edges_++;
+        return;
+      }
+
+      arg->last_edge_us_ = now_us;
+      arg->last_clock_active_ = clock_active;
+
+      if (new_frame) {
+        // Auto-detect 8-zone (24 bits) vs 16-zone (40 bits) from the just-completed frame
+        if (arg->synced_ && arg->alarm_board_type == MICRON_TYPE_UNKNOWN && arg->packet_interference_edges_ == 0) {
+          uint8_t prev_bits = arg->processor_.bit_count();
+          if (prev_bits == MICRON_FRAME_SIZE_8ZONE || prev_bits == MICRON_FRAME_SIZE_16ZONE) {
+            if (prev_bits == arg->id_candidate_bits) {
+              arg->id_match_count++;
+            } else {
+              arg->id_candidate_bits = prev_bits;
+              arg->id_match_count = 1;
+            }
+            if (arg->id_match_count >= MICRON_ID_REQUIRED_FRAMES) {
+              arg->frame_size = prev_bits;
+              arg->alarm_board_type = (prev_bits == MICRON_FRAME_SIZE_8ZONE) ? MICRON_TYPE_8ZONE : MICRON_TYPE_16ZONE;
+            }
+          } else {
+            arg->id_candidate_bits = 0;
+            arg->id_match_count = 0;
+          }
+        }
+
+        arg->packet_interference_edges_ = 0;
+
+        if (clock_active) {
+          // Expected start of frame: physical falling edge (logical HIGH after inverted: true)
+          arg->synced_ = true;
+          arg->processor_.start_frame(&arg->pin_data_out_);
+        } else {
+          // Frame did not start with physical falling edge (missed first edge or wrong clock inversion)
+          arg->synced_ = false;
+          arg->processor_.release_write(&arg->pin_data_out_);
+          return;
+        }
+      }
+
+      if (!arg->synced_) {
+        return;
+      }
+
+      if (clock_active) {
+        // Physical falling edge (logical rising with inverted: true): WRITE user command bit (cycles 0..7)
+        if (arg->alarm_board_type != MICRON_TYPE_UNKNOWN) {
+          arg->processor_.write_bit(&arg->pin_data_out_);
+        } else {
+          arg->pin_data_out_.digital_write(false);
+        }
+      } else {
+        // Physical rising edge (logical falling with inverted: true): READ bus data bit
         arg->bits_received++;
-        arg->packet_bits++;
-        if (arg->processor_.decode(now_ms, data_bit, arg->frame_size)) {
-          arg->last_packet_ms = now_ms;
+        if (arg->processor_.read_bit(data_bit, arg->frame_size)) {
+          arg->last_packet_ms = millis();
           arg->packets_received++;
-          if (arg->packet_interrupts > arg->packet_bits) {
+          if (arg->packet_interference_edges_ > 0) {
             arg->packets_with_interference++;
           }
-          arg->packet_interrupts = 0;
-          arg->packet_bits = 0;
           arg->set_data_(arg->processor_.packet);
+          arg->processor_.release_write(&arg->pin_data_out_);
         }
       }
-      else {
-        // on falling edge
-        arg->last_interrupt_us_ = now_us;
-        // check if new rame started
-        arg->processor_.next(now_ms);
-        // write command
-        arg->processor_.write(&arg->pin_data_out_);
-      }
-      // siren handling
-      //bool data_bit = arg->pin_siren_.digital_read();
-      data_bit = arg->pin_siren_.digital_read();
-      if (data_bit) {
-        arg->siren = 0x0001;
-      }
-      else {
-        arg->siren = 0x0000;
-      }
     }
-*/
 
-    void IRAM_ATTR MicronStore::set_data_(MicronPacket *packet) {
-      this->command = packet->command;
-      this->status = packet->status;
+    void IRAM_ATTR MicronStore::set_data_(const MicronPacket &packet) {
+      this->command = packet.command;
+      this->status = packet.status;
     }
 
     uint8_t MicronComponent::last_command() {
@@ -324,20 +266,25 @@ namespace esphome
     {
       ESP_LOGCONFIG(TAG, "Setting up Micron...");
 
-      //this->store_.setup(this->pin_clock_, this->pin_data_, this->pin_data_out_);
-      // starting with board ID
-      this->store_.setup(this->pin_clock_, this->pin_clock2_, this->pin_data_, this->pin_data_out_, this->pin_siren_, this->pin_siren_out_);
+      if (this->pin_siren_ != nullptr) {
+        this->pin_siren_->setup();
+      }
+      if (this->pin_siren_out_ != nullptr) {
+        this->pin_siren_out_->setup();
+        this->pin_siren_out_->digital_write(false);
+      }
+
+      this->store_.setup(this->pin_clock_, this->pin_data_, this->pin_data_out_);
       ESP_LOGCONFIG(TAG, "Setting up Micron...COMPLETED");
     }
 
     void MicronComponent::dump_config() {
-      //LOG_SENSOR("", "Micron", this);
       ESP_LOGCONFIG(TAG, "Micron:");
       LOG_PIN("  Pin Clock: ", this->pin_clock_);
       LOG_PIN("  Pin Data: ", this->pin_data_);
       LOG_PIN("  Pin Data Out: ", this->pin_data_out_);
-      LOG_PIN("  Siren Data: ", this->pin_siren_);
-      LOG_PIN("  Siren Data Out: ", this->pin_siren_out_);
+      LOG_PIN("  Pin Siren In: ", this->pin_siren_);
+      LOG_PIN("  Pin Siren Out: ", this->pin_siren_out_);
       LOG_BINARY_SENSOR("  ", "Zone 1", this->zone1_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 2", this->zone2_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 3", this->zone3_binary_sensor_);
@@ -346,7 +293,7 @@ namespace esphome
       LOG_BINARY_SENSOR("  ", "Zone 6", this->zone6_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 7", this->zone7_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 8", this->zone8_binary_sensor_);
-      LOG_BINARY_SENSOR("  ", "Zone 9", this->zone1_binary_sensor_);
+      LOG_BINARY_SENSOR("  ", "Zone 9", this->zone9_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 10", this->zone10_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 11", this->zone11_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 12", this->zone12_binary_sensor_);
@@ -357,141 +304,187 @@ namespace esphome
     }
 
     void MicronComponent::loop() {
-      ESP_LOGCONFIG(TAG, "Waiting for board ID");
-      if (this->store_.alarm_board_type == MICRON_TYPE_UNKNOWN) {
-        ESP_LOGCONFIG(TAG, "Board not yet ID....");
-        // setup falling edge interrupt
-        //this->store_.setupFall(this->pin_clock_);
+      uint8_t board_type;
+      uint8_t frame_size;
+      uint8_t command;
+      uint32_t raw_status;
+      uint32_t last_packet_ms;
+      {
+        InterruptLock lock;
+        board_type = this->store_.alarm_board_type;
+        frame_size = this->store_.frame_size;
+        command = this->store_.command;
+        raw_status = this->store_.status;
+        last_packet_ms = this->store_.last_packet_ms;
       }
-      else {
-        //ESP_LOGCONFIG(TAG, "Board ID!");
 
-        bool is_connected = (millis() - this->store_.last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS;
-        if (!is_connected) {
-          this->store_.status = 0x00;
-        }
-        if (this->m_binary_sensor_) {
-          this->m_binary_sensor_->publish_state((this->store_.status & MICRON_M_MASK) == MICRON_M_MASK);
-        }
-        if (this->battery_binary_sensor_) {
-          this->battery_binary_sensor_->publish_state((this->store_.status & MICRON_BATTERY_MASK) == MICRON_BATTERY_MASK);
-        }
-        if (this->zonea_binary_sensor_) {
-          this->zonea_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_A_MASK) == MICRON_ZONE_A_MASK);
-        }
-        if (this->zoneb_binary_sensor_) {
-          this->zoneb_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_B_MASK) == MICRON_ZONE_B_MASK);
-        }
-        if (this->zonec_binary_sensor_) {
-          this->zonec_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_C_MASK) == MICRON_ZONE_C_MASK);
-        }
-        if (this->zoned_binary_sensor_) {
-          this->zoned_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_D_MASK) == MICRON_ZONE_D_MASK);
-        }
+      if (this->siren_binary_sensor_ && this->pin_siren_ != nullptr) {
+        this->siren_binary_sensor_->publish_state(this->pin_siren_->digital_read());
+      }
 
-        if (this->beep1_binary_sensor_) {
-          this->beep1_binary_sensor_->publish_state((this->store_.status & MICRON_KEY_BEEP_1_MASK) == MICRON_KEY_BEEP_1_MASK);
-        }
-        if (this->beep3_binary_sensor_) {
-          this->beep3_binary_sensor_->publish_state((this->store_.status & MICRON_KEY_BEEP_3_MASK) == MICRON_KEY_BEEP_3_MASK);
-        }
-
-        if (this->zone1_binary_sensor_) {
-          this->zone1_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_1_MASK) == MICRON_ZONE_1_MASK);
-        }
-        if (this->zone2_binary_sensor_) {
-          this->zone2_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_2_MASK) == MICRON_ZONE_2_MASK);
-        }
-        if (this->zone3_binary_sensor_) {
-          this->zone3_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_3_MASK) == MICRON_ZONE_3_MASK);
-        }
-        if (this->zone4_binary_sensor_) {
-          this->zone4_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_4_MASK) == MICRON_ZONE_4_MASK);
-        }
-        if (this->zone5_binary_sensor_) {
-          this->zone5_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_5_MASK) == MICRON_ZONE_5_MASK);
-        }
-        if (this->zone6_binary_sensor_) {
-          this->zone6_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_6_MASK) == MICRON_ZONE_6_MASK);
-        }
-        if (this->zone7_binary_sensor_) {
-          this->zone7_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_7_MASK) == MICRON_ZONE_7_MASK);
-        }
-        if (this->zone8_binary_sensor_) {
-          this->zone8_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_8_MASK) == MICRON_ZONE_8_MASK);
-        }
-        if (this->zone9_binary_sensor_) {
-          this->zone9_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_9_MASK) == MICRON_ZONE_9_MASK);
-        }
-        if (this->zone10_binary_sensor_) {
-          this->zone10_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_10_MASK) == MICRON_ZONE_10_MASK);
-        }
-        if (this->zone11_binary_sensor_) {
-          this->zone11_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_11_MASK) == MICRON_ZONE_11_MASK);
-        }
-        if (this->zone12_binary_sensor_) {
-          this->zone12_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_12_MASK) == MICRON_ZONE_12_MASK);
-        }
-        if (this->zone13_binary_sensor_) {
-          this->zone13_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_13_MASK) == MICRON_ZONE_13_MASK);
-        }
-        if (this->zone14_binary_sensor_) {
-          this->zone14_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_14_MASK) == MICRON_ZONE_14_MASK);
-        }
-        if (this->zone15_binary_sensor_) {
-          this->zone15_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_15_MASK) == MICRON_ZONE_15_MASK);
-        }
-        if (this->zone16_binary_sensor_) {
-          this->zone16_binary_sensor_->publish_state((this->store_.status & MICRON_ZONE_16_MASK) == MICRON_ZONE_16_MASK);
-        }
-
-        if (this->keypad_text_sensor_ && this->command_dedupe_.next(this->store_.command) && this->store_.command != 0x00) {
-          this->keypad_text_sensor_->publish_state(str_sprintf("0x%02x", this->store_.command));
-        }
-        if (this->status_text_sensor_ && this->status_dedupe_.next(this->store_.status)) {
-          this->status_text_sensor_->publish_state(str_sprintf("0x%04x", this->store_.status));
-        }
-        if (this->siren_binary_sensor_) {
-          this->siren_binary_sensor_->publish_state((this->store_.siren & MICRON_SIREN_MASK) == MICRON_SIREN_MASK);
-        }
+      if (board_type == MICRON_TYPE_UNKNOWN) {
         if (this->connected_binary_sensor_) {
-          this->connected_binary_sensor_->publish_state(is_connected);
+          this->connected_binary_sensor_->publish_state(false);
         }
+        return;
+      }
 
-        if (this->night_binary_sensor_) {
-          this->night_binary_sensor_->publish_state((this->store_.status & MICRON_NIGHT_ARMED_MASK) == MICRON_NIGHT_ARMED_MASK);
-        }
-        if (this->test2_binary_sensor_) {
-          this->test2_binary_sensor_->publish_state((this->store_.status & MICRON_0800_MASK) == MICRON_0800_MASK);
-        }
+      if (!this->board_identified_logged_) {
+        ESP_LOGI(TAG, "Identified Micron %u-zone panel (frame size: %u bits)", board_type, frame_size);
+        this->board_identified_logged_ = true;
+      }
 
-        if (!this->command_queue_.empty() && (millis() - this->last_command_ms_) >= MICRON_MAX_COMMAND_DELAY_MS) {
-          this->last_command_ms_ = millis();
-          auto command = this->command_queue_.front();
-          ESP_LOGD(TAG, "Write command: 0x%02x", command);
-          this->store_.write(command, 2);
-          this->last_command_ = command;
-          this->command_queue_.pop();
-          if (this->command_queue_.empty()) {
-            ESP_LOGD(TAG, "All commands written");
-          }
+      bool is_connected = (millis() - last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS;
+      uint32_t status = is_connected ? raw_status : 0;
+
+      if (this->m_binary_sensor_) {
+        this->m_binary_sensor_->publish_state((status & MICRON_M_MASK) == MICRON_M_MASK);
+      }
+      if (this->battery_binary_sensor_) {
+        this->battery_binary_sensor_->publish_state((status & MICRON_BATTERY_MASK) == MICRON_BATTERY_MASK);
+      }
+      if (this->zonea_binary_sensor_) {
+        this->zonea_binary_sensor_->publish_state((status & MICRON_ZONE_A_MASK) == MICRON_ZONE_A_MASK);
+      }
+      if (this->zoneb_binary_sensor_) {
+        this->zoneb_binary_sensor_->publish_state((status & MICRON_ZONE_B_MASK) == MICRON_ZONE_B_MASK);
+      }
+      if (this->zonec_binary_sensor_) {
+        this->zonec_binary_sensor_->publish_state((status & MICRON_ZONE_C_MASK) == MICRON_ZONE_C_MASK);
+      }
+      if (this->zoned_binary_sensor_) {
+        this->zoned_binary_sensor_->publish_state((status & MICRON_ZONE_D_MASK) == MICRON_ZONE_D_MASK);
+      }
+
+      if (this->beep1_binary_sensor_) {
+        this->beep1_binary_sensor_->publish_state((status & MICRON_KEY_BEEP_1_MASK) == MICRON_KEY_BEEP_1_MASK);
+      }
+      if (this->beep3_binary_sensor_) {
+        this->beep3_binary_sensor_->publish_state((status & MICRON_KEY_BEEP_3_MASK) == MICRON_KEY_BEEP_3_MASK);
+      }
+
+      if (this->zone1_binary_sensor_) {
+        this->zone1_binary_sensor_->publish_state((status & MICRON_ZONE_1_MASK) == MICRON_ZONE_1_MASK);
+      }
+      if (this->zone2_binary_sensor_) {
+        this->zone2_binary_sensor_->publish_state((status & MICRON_ZONE_2_MASK) == MICRON_ZONE_2_MASK);
+      }
+      if (this->zone3_binary_sensor_) {
+        this->zone3_binary_sensor_->publish_state((status & MICRON_ZONE_3_MASK) == MICRON_ZONE_3_MASK);
+      }
+      if (this->zone4_binary_sensor_) {
+        this->zone4_binary_sensor_->publish_state((status & MICRON_ZONE_4_MASK) == MICRON_ZONE_4_MASK);
+      }
+      if (this->zone5_binary_sensor_) {
+        this->zone5_binary_sensor_->publish_state((status & MICRON_ZONE_5_MASK) == MICRON_ZONE_5_MASK);
+      }
+      if (this->zone6_binary_sensor_) {
+        this->zone6_binary_sensor_->publish_state((status & MICRON_ZONE_6_MASK) == MICRON_ZONE_6_MASK);
+      }
+      if (this->zone7_binary_sensor_) {
+        this->zone7_binary_sensor_->publish_state((status & MICRON_ZONE_7_MASK) == MICRON_ZONE_7_MASK);
+      }
+      if (this->zone8_binary_sensor_) {
+        this->zone8_binary_sensor_->publish_state((status & MICRON_ZONE_8_MASK) == MICRON_ZONE_8_MASK);
+      }
+      if (this->zone9_binary_sensor_) {
+        this->zone9_binary_sensor_->publish_state((status & MICRON_ZONE_9_MASK) == MICRON_ZONE_9_MASK);
+      }
+      if (this->zone10_binary_sensor_) {
+        this->zone10_binary_sensor_->publish_state((status & MICRON_ZONE_10_MASK) == MICRON_ZONE_10_MASK);
+      }
+      if (this->zone11_binary_sensor_) {
+        this->zone11_binary_sensor_->publish_state((status & MICRON_ZONE_11_MASK) == MICRON_ZONE_11_MASK);
+      }
+      if (this->zone12_binary_sensor_) {
+        this->zone12_binary_sensor_->publish_state((status & MICRON_ZONE_12_MASK) == MICRON_ZONE_12_MASK);
+      }
+      if (this->zone13_binary_sensor_) {
+        this->zone13_binary_sensor_->publish_state((status & MICRON_ZONE_13_MASK) == MICRON_ZONE_13_MASK);
+      }
+      if (this->zone14_binary_sensor_) {
+        this->zone14_binary_sensor_->publish_state((status & MICRON_ZONE_14_MASK) == MICRON_ZONE_14_MASK);
+      }
+      if (this->zone15_binary_sensor_) {
+        this->zone15_binary_sensor_->publish_state((status & MICRON_ZONE_15_MASK) == MICRON_ZONE_15_MASK);
+      }
+      if (this->zone16_binary_sensor_) {
+        this->zone16_binary_sensor_->publish_state((status & MICRON_ZONE_16_MASK) == MICRON_ZONE_16_MASK);
+      }
+
+      if (this->keypad_text_sensor_ && this->command_dedupe_.next(command) && command != 0x00) {
+        this->keypad_text_sensor_->publish_state(str_sprintf("0x%02x", command));
+      }
+      if (this->status_text_sensor_ && this->status_dedupe_.next(status)) {
+        if (board_type == MICRON_TYPE_16ZONE) {
+          this->status_text_sensor_->publish_state(str_sprintf("0x%08x", status));
+        } else {
+          this->status_text_sensor_->publish_state(str_sprintf("0x%04x", status));
+        }
+      }
+      if (this->connected_binary_sensor_) {
+        this->connected_binary_sensor_->publish_state(is_connected);
+      }
+
+      if (this->night_binary_sensor_) {
+        this->night_binary_sensor_->publish_state((status & MICRON_NIGHT_ARMED_MASK) == MICRON_NIGHT_ARMED_MASK);
+      }
+      if (this->test2_binary_sensor_) {
+        this->test2_binary_sensor_->publish_state((status & MICRON_0800_MASK) == MICRON_0800_MASK);
+      }
+
+      if (!this->command_queue_.empty() && (millis() - this->last_command_ms_) >= MICRON_MAX_COMMAND_DELAY_MS) {
+        this->last_command_ms_ = millis();
+        auto next_cmd = this->command_queue_.front();
+        ESP_LOGD(TAG, "Write command: 0x%02x", next_cmd);
+        this->store_.write(next_cmd, 2);
+        this->last_command_ = next_cmd;
+        this->command_queue_.pop();
+        if (this->command_queue_.empty()) {
+          ESP_LOGD(TAG, "All commands written");
         }
       }
     }
 
     void MicronComponent::update() {
-      ESP_LOGD(TAG, "Command: 0x%02x,  Status: 0x%08x", this->store_.command, this->store_.status);
-      ESP_LOGD(TAG, "Interrupts: %d, Bits: %d, Packets: %d, Packets Fixed: %d, Commands Sent: %d",
-        this->store_.interrupts,
-        this->store_.bits_received,
-        this->store_.packets_received,
-        this->store_.packets_with_interference,
-        this->store_.commands_sent);
-      ESP_LOGD(TAG, "Board. %d, Clock: %d, Cycle: %d",
-        this->store_.alarm_board_type,
-        this->store_.id_clock_count,
-        this->store_.id_cycle_count);
-      //ESP_LOGD(TAG, "Write stats: 0x%02x  repeat %d bits %d", this->store_.processor_.command_out, this->store_.processor_.command_repeat, this->store_.processor_.remaining_command_writes);
+      uint8_t command;
+      uint32_t status;
+      uint32_t interrupts;
+      uint32_t glitches;
+      uint32_t bits_received;
+      uint32_t packets_received;
+      uint32_t packets_with_interference;
+      uint32_t commands_sent;
+      uint8_t board_type;
+      uint8_t candidate_bits;
+      uint8_t match_count;
+      {
+        InterruptLock lock;
+        command = this->store_.command;
+        status = this->store_.status;
+        interrupts = this->store_.interrupts;
+        glitches = this->store_.glitches;
+        bits_received = this->store_.bits_received;
+        packets_received = this->store_.packets_received;
+        packets_with_interference = this->store_.packets_with_interference;
+        commands_sent = this->store_.commands_sent;
+        board_type = this->store_.alarm_board_type;
+        candidate_bits = this->store_.id_candidate_bits;
+        match_count = this->store_.id_match_count;
+      }
+
+      ESP_LOGD(TAG, "Command: 0x%02x, Status: 0x%08x", command, status);
+      ESP_LOGD(TAG, "Interrupts: %u, Glitches: %u, Bits: %u, Packets: %u, Interference: %u, Commands Sent: %u",
+        interrupts,
+        glitches,
+        bits_received,
+        packets_received,
+        packets_with_interference,
+        commands_sent);
+      ESP_LOGD(TAG, "Board: %u-zone, ID candidate bits: %u, ID matches: %u",
+        board_type,
+        candidate_bits,
+        match_count);
     }
 
     float MicronComponent::get_setup_priority() const { return setup_priority::DATA; }
