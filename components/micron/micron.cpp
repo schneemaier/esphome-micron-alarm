@@ -146,7 +146,6 @@ namespace esphome
     void IRAM_ATTR MicronStore::interrupt(MicronStore *arg) {
       uint32_t now_us = micros();
       bool clock_active = arg->pin_clock_.digital_read();
-      bool data_bit = arg->pin_data_.digital_read();
 
       arg->interrupts++;
 
@@ -160,7 +159,7 @@ namespace esphome
 
       uint32_t dt_us = now_us - arg->last_edge_us_;
       if (dt_us < MICRON_MIN_US) {
-        // Too short delay between interrupts (ringing/glitch, e.g. from driving data_out)
+        // Too short delay between interrupts (ringing/glitch, e.g. from driving data_out or slow edge bounce)
         arg->glitches++;
         return;
       }
@@ -178,6 +177,9 @@ namespace esphome
       arg->last_clock_active_ = clock_active;
 
       if (new_frame) {
+        if (dt_us < arg->min_gap_us) arg->min_gap_us = dt_us;
+        if (dt_us > arg->max_gap_us) arg->max_gap_us = dt_us;
+
         // Auto-detect 8-zone (24 bits) vs 16-zone (40 bits) from the just-completed frame
         if (arg->synced_ && arg->alarm_board_type == MICRON_TYPE_UNKNOWN && arg->packet_interference_edges_ == 0) {
           uint8_t prev_bits = arg->processor_.bit_count();
@@ -210,6 +212,16 @@ namespace esphome
           arg->processor_.release_write(&arg->pin_data_out_);
           return;
         }
+      } else if (arg->synced_) {
+        if (clock_active) {
+          // Just ended a physical HIGH half-cycle
+          if (dt_us < arg->min_high_us) arg->min_high_us = dt_us;
+          if (dt_us > arg->max_high_us) arg->max_high_us = dt_us;
+        } else {
+          // Just ended a physical LOW half-cycle
+          if (dt_us < arg->min_low_us) arg->min_low_us = dt_us;
+          if (dt_us > arg->max_low_us) arg->max_low_us = dt_us;
+        }
       }
 
       if (!arg->synced_) {
@@ -225,14 +237,16 @@ namespace esphome
         }
       } else {
         // Physical rising edge (logical falling with inverted: true): READ bus data bit
+        bool data_bit = arg->pin_data_.digital_read();
         arg->bits_received++;
         if (arg->processor_.read_bit(data_bit, arg->frame_size)) {
           arg->last_packet_ms = millis();
           arg->packets_received++;
           if (arg->packet_interference_edges_ > 0) {
             arg->packets_with_interference++;
+          } else {
+            arg->set_data_(arg->processor_.packet);
           }
-          arg->set_data_(arg->processor_.packet);
           arg->processor_.release_write(&arg->pin_data_out_);
         }
       }
@@ -240,7 +254,17 @@ namespace esphome
 
     void IRAM_ATTR MicronStore::set_data_(const MicronPacket &packet) {
       this->command = packet.command;
-      this->status = packet.status;
+      if (this->alarm_board_type == MICRON_TYPE_8ZONE) {
+        // Require 2 consecutive matching status frames on 8-zone (~32 ms) to suppress single-frame line noise
+        if (this->has_pending_status_ && packet.status == this->pending_status_) {
+          this->status = packet.status;
+        } else {
+          this->pending_status_ = packet.status;
+          this->has_pending_status_ = true;
+        }
+      } else {
+        this->status = packet.status;
+      }
     }
 
     uint8_t MicronComponent::last_command() {
@@ -464,6 +488,12 @@ namespace esphome
       uint8_t board_type;
       uint8_t candidate_bits;
       uint8_t match_count;
+      uint32_t min_low_us;
+      uint32_t max_low_us;
+      uint32_t min_high_us;
+      uint32_t max_high_us;
+      uint32_t min_gap_us;
+      uint32_t max_gap_us;
       {
         InterruptLock lock;
         command = this->store_.command;
@@ -477,10 +507,22 @@ namespace esphome
         board_type = this->store_.alarm_board_type;
         candidate_bits = this->store_.id_candidate_bits;
         match_count = this->store_.id_match_count;
+        min_low_us = this->store_.min_low_us;
+        max_low_us = this->store_.max_low_us;
+        min_high_us = this->store_.min_high_us;
+        max_high_us = this->store_.max_high_us;
+        min_gap_us = this->store_.min_gap_us;
+        max_gap_us = this->store_.max_gap_us;
+        this->store_.min_low_us = UINT32_MAX;
+        this->store_.max_low_us = 0;
+        this->store_.min_high_us = UINT32_MAX;
+        this->store_.max_high_us = 0;
+        this->store_.min_gap_us = UINT32_MAX;
+        this->store_.max_gap_us = 0;
       }
 
-      ESP_LOGD(TAG, "Command: 0x%02x, Status: 0x%08x", command, status);
-      ESP_LOGD(TAG, "Interrupts: %u, Glitches: %u, Bits: %u, Packets: %u, Interference: %u, Commands Sent: %u",
+      ESP_LOGD(TAG, "Command: 0x%02x, Status: 0x%08" PRIx32, command, status);
+      ESP_LOGD(TAG, "Interrupts: %" PRIu32 ", Glitches: %" PRIu32 ", Bits: %" PRIu32 ", Packets: %" PRIu32 ", Interference: %" PRIu32 ", Commands Sent: %" PRIu32,
         interrupts,
         glitches,
         bits_received,
@@ -491,6 +533,10 @@ namespace esphome
         board_type,
         candidate_bits,
         match_count);
+      if (max_gap_us > 0) {
+        ESP_LOGD(TAG, "Clock timing (us) - Low: %" PRIu32 "..%" PRIu32 ", High: %" PRIu32 "..%" PRIu32 ", Gap: %" PRIu32 "..%" PRIu32,
+          min_low_us, max_low_us, min_high_us, max_high_us, min_gap_us, max_gap_us);
+      }
     }
 
     float MicronComponent::get_setup_priority() const { return setup_priority::DATA; }

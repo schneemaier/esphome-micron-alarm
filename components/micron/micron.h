@@ -17,8 +17,8 @@ namespace esphome
     static const uint8_t MICRON_TYPE_16ZONE  = 16;
 
     // Timing variables
-    static const uint32_t MICRON_CLOCK_TIMEOUT_MS = 50;
-    static const uint32_t MICRON_MIN_US = 20;            // Glitch filter (< 200 us minimum valid half-cycle)
+    static const uint32_t MICRON_CLOCK_TIMEOUT_MS = 150; // Allow several missed frames (~32 ms/frame on 8-zone)
+    static const uint32_t MICRON_MIN_US = 50;            // Glitch filter (< 100-200 us valid half-cycle)
     static const uint32_t MICRON_FRAME_GAP_US = 2500;    // Inter-frame gap (> 325 us intra-frame, < 4450 us 16-zone gap)
     static const uint8_t MICRON_ID_REQUIRED_FRAMES = 4;  // Consecutive matching frames to lock board type
 
@@ -140,6 +140,14 @@ namespace esphome
       volatile uint8_t id_candidate_bits = 0;
       volatile uint8_t id_match_count = 0;
 
+      // Timing diagnostics (reset each update())
+      volatile uint32_t min_low_us = UINT32_MAX;
+      volatile uint32_t max_low_us = 0;
+      volatile uint32_t min_high_us = UINT32_MAX;
+      volatile uint32_t max_high_us = 0;
+      volatile uint32_t min_gap_us = UINT32_MAX;
+      volatile uint32_t max_gap_us = 0;
+
       volatile uint32_t last_packet_ms = 0;
 
       void setup(InternalGPIOPin *pin_clock, InternalGPIOPin *pin_data, InternalGPIOPin *pin_data_out);
@@ -154,6 +162,8 @@ namespace esphome
 
       uint32_t last_edge_us_ = 0;
       uint32_t packet_interference_edges_ = 0;
+      uint32_t pending_status_ = 0;
+      bool has_pending_status_ = false;
       bool initialized_ = false;
       bool synced_ = false;
       bool last_clock_active_ = false;
