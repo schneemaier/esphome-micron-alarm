@@ -356,8 +356,9 @@ async def to_code(config):
         },
         key=CONF_PRESS_KEYS
     ),
+    synchronous=True,
 )
-def micron_press_to_code(config, action_id, template_arg, args):
+async def micron_press_to_code(config, action_id, template_arg, args):
     var = cg.new_Pvariable(action_id, template_arg, config[CONF_PRESS_KEYS])
-    yield cg.register_parented(var, config[CONF_ID])
-    yield var
+    await cg.register_parented(var, config[CONF_ID])
+    return var

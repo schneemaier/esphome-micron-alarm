@@ -1,5 +1,7 @@
 #include "micron.h"
 #include "esphome/core/log.h"
+#include <cinttypes>
+#include <cstdio>
 
 namespace esphome
 {
@@ -413,14 +415,18 @@ namespace esphome
       }
 
       if (this->keypad_text_sensor_ && this->command_dedupe_.next(command) && command != 0x00) {
-        this->keypad_text_sensor_->publish_state(str_sprintf("0x%02x", command));
+        char buf[8];
+        snprintf(buf, sizeof(buf), "0x%02x", command);
+        this->keypad_text_sensor_->publish_state(buf);
       }
       if (this->status_text_sensor_ && this->status_dedupe_.next(status)) {
+        char buf[12];
         if (board_type == MICRON_TYPE_16ZONE) {
-          this->status_text_sensor_->publish_state(str_sprintf("0x%08x", status));
+          snprintf(buf, sizeof(buf), "0x%08" PRIx32, status);
         } else {
-          this->status_text_sensor_->publish_state(str_sprintf("0x%04x", status));
+          snprintf(buf, sizeof(buf), "0x%04" PRIx32, status);
         }
+        this->status_text_sensor_->publish_state(buf);
       }
       if (this->connected_binary_sensor_) {
         this->connected_binary_sensor_->publish_state(is_connected);

@@ -19,7 +19,7 @@ namespace esphome
         this->keys_ = keys;
       }
 
-      void play(Ts... x) override { this->parent_->press(this->keys_); }
+      void play(const Ts &...x) override { this->parent_->press(this->keys_); }
 
     protected:
       std::string keys_;
