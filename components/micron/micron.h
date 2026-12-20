@@ -17,10 +17,11 @@ namespace esphome
     static const uint8_t MICRON_TYPE_16ZONE  = 16;
 
     // Timing variables
-    static const uint32_t MICRON_CLOCK_TIMEOUT_MS = 150; // Allow several missed frames (~32 ms/frame on 8-zone)
-    static const uint32_t MICRON_MIN_US = 50;            // Glitch filter (< 100-200 us valid half-cycle)
-    static const uint32_t MICRON_FRAME_GAP_US = 2500;    // Inter-frame gap (> 325 us intra-frame, < 4450 us 16-zone gap)
-    static const uint8_t MICRON_ID_REQUIRED_FRAMES = 4;  // Consecutive matching frames to lock board type
+    static const uint32_t MICRON_CLOCK_TIMEOUT_MS = 150;     // Allow several missed frames (~32 ms/frame on 8-zone)
+    static const uint32_t MICRON_MIN_US = 50;                // Glitch filter (< 100-200 us valid half-cycle)
+    static const uint32_t MICRON_FRAME_GAP_US = 2500;        // Inter-frame gap (> 325 us intra-frame, < 4450 us 16-zone gap)
+    static const uint8_t MICRON_ID_REQUIRED_FRAMES = 4;      // Consecutive matching frames to lock board type
+    static const uint32_t MICRON_BLINK_HALF_PERIOD_MS = 250; // 250 ms ON / 250 ms OFF = 2 Hz blink output
 
     // Default packet length
     static const uint8_t MICRON_PACKET_LEN = 5; // was 3, changed to 5 to support 16 zone version
@@ -125,8 +126,10 @@ namespace esphome
     struct MicronStore {
     public:
       volatile uint8_t command = 0;
-      // status is 32-bit to support 16-zone version
+      // Solid-ON status bits (for 8-zone) or raw status (for 16-zone)
       volatile uint32_t status = 0;
+      // Bits currently blinking (2 frames ON / 2 frames OFF) on 8-zone
+      volatile uint32_t blinking_status = 0;
 
       volatile uint32_t interrupts = 0;
       volatile uint32_t glitches = 0;
@@ -162,8 +165,15 @@ namespace esphome
 
       uint32_t last_edge_us_ = 0;
       uint32_t packet_interference_edges_ = 0;
-      uint32_t pending_status_ = 0;
-      bool has_pending_status_ = false;
+
+      // 3-frame majority filter + 6-frame blink detector for 8-zone 3-state decoding
+      uint32_t raw_status_hist_[3]{0, 0, 0};
+      uint8_t raw_status_count_ = 0;
+      uint32_t filt_status_hist_[6]{0, 0, 0, 0, 0, 0};
+      uint8_t filt_status_count_ = 0;
+      uint8_t pending_command_ = 0;
+      bool has_pending_command_ = false;
+
       bool initialized_ = false;
       bool synced_ = false;
       bool last_clock_active_ = false;
@@ -280,6 +290,9 @@ namespace esphome
       uint32_t last_command_ms_ = 0;
       uint8_t last_command_ = 0;
       bool board_identified_logged_ = false;
+      bool has_published_state_ = false;
+      uint32_t last_published_status_ = 0;
+      bool last_published_connected_ = false;
       std::queue<uint8_t> command_queue_;
     };
 

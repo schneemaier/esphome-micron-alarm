@@ -253,17 +253,63 @@ namespace esphome
     }
 
     void IRAM_ATTR MicronStore::set_data_(const MicronPacket &packet) {
-      this->command = packet.command;
       if (this->alarm_board_type == MICRON_TYPE_8ZONE) {
-        // Require 2 consecutive matching status frames on 8-zone (~32 ms) to suppress single-frame line noise
-        if (this->has_pending_status_ && packet.status == this->pending_status_) {
-          this->status = packet.status;
+        // Every keypress is sent twice consecutively; confirm 2 matching command frames
+        if (this->has_pending_command_ && packet.command == this->pending_command_) {
+          this->command = packet.command;
         } else {
-          this->pending_status_ = packet.status;
-          this->has_pending_status_ = true;
+          this->pending_command_ = packet.command;
+          this->has_pending_command_ = true;
         }
+
+        // 3-frame bitwise majority filter: removes single-frame glitches while preserving
+        // 2-frame ON / 2-frame OFF blinking patterns identically.
+        this->raw_status_hist_[0] = this->raw_status_hist_[1];
+        this->raw_status_hist_[1] = this->raw_status_hist_[2];
+        this->raw_status_hist_[2] = packet.status;
+        if (this->raw_status_count_ < 3) {
+          this->raw_status_count_++;
+          if (this->raw_status_count_ < 3) {
+            return;
+          }
+        }
+        uint32_t a = this->raw_status_hist_[0];
+        uint32_t b = this->raw_status_hist_[1];
+        uint32_t c = this->raw_status_hist_[2];
+        uint32_t filtered = (a & b) | (b & c) | (a & c);
+
+        // Shift 6-frame filtered history to classify each bit as OFF, solid ON, or BLINKING
+        for (uint8_t i = 0; i < 5; i++) {
+          this->filt_status_hist_[i] = this->filt_status_hist_[i + 1];
+        }
+        this->filt_status_hist_[5] = filtered;
+        if (this->filt_status_count_ < 6) {
+          this->filt_status_count_++;
+          this->status = filtered;
+          this->blinking_status = 0;
+          return;
+        }
+
+        uint32_t h0 = this->filt_status_hist_[0];
+        uint32_t h1 = this->filt_status_hist_[1];
+        uint32_t h2 = this->filt_status_hist_[2];
+        uint32_t h3 = this->filt_status_hist_[3];
+        uint32_t h4 = this->filt_status_hist_[4];
+        uint32_t h5 = this->filt_status_hist_[5];
+
+        uint32_t any_rise = (~h0 & h1) | (~h1 & h2) | (~h2 & h3) | (~h3 & h4) | (~h4 & h5);
+        uint32_t any_fall = (h0 & ~h1) | (h1 & ~h2) | (h2 & ~h3) | (h3 & ~h4) | (h4 & ~h5);
+
+        // A bit is blinking iff it has both a 0->1 and 1->0 transition within 6 filtered frames
+        uint32_t blinking = any_rise & any_fall;
+        uint32_t solid_on = h5 & ~blinking;
+
+        this->status = solid_on;
+        this->blinking_status = blinking;
       } else {
+        this->command = packet.command;
         this->status = packet.status;
+        this->blinking_status = 0;
       }
     }
 
@@ -334,6 +380,7 @@ namespace esphome
       uint8_t frame_size;
       uint8_t command;
       uint32_t raw_status;
+      uint32_t raw_blinking;
       uint32_t last_packet_ms;
       {
         InterruptLock lock;
@@ -341,6 +388,7 @@ namespace esphome
         frame_size = this->store_.frame_size;
         command = this->store_.command;
         raw_status = this->store_.status;
+        raw_blinking = this->store_.blinking_status;
         last_packet_ms = this->store_.last_packet_ms;
       }
 
@@ -349,8 +397,9 @@ namespace esphome
       }
 
       if (board_type == MICRON_TYPE_UNKNOWN) {
-        if (this->connected_binary_sensor_) {
+        if (this->connected_binary_sensor_ && (!this->has_published_state_ || this->last_published_connected_)) {
           this->connected_binary_sensor_->publish_state(false);
+          this->last_published_connected_ = false;
         }
         return;
       }
@@ -360,83 +409,104 @@ namespace esphome
         this->board_identified_logged_ = true;
       }
 
-      bool is_connected = (millis() - last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS;
-      uint32_t status = is_connected ? raw_status : 0;
+      uint32_t now_ms = millis();
+      bool is_connected = (now_ms - last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS;
+      bool blink_on = ((now_ms / MICRON_BLINK_HALF_PERIOD_MS) & 1U) != 0;
+      uint32_t status = is_connected ? (raw_status | (blink_on ? raw_blinking : 0U)) : 0U;
 
-      if (this->m_binary_sensor_) {
-        this->m_binary_sensor_->publish_state((status & MICRON_M_MASK) == MICRON_M_MASK);
-      }
-      if (this->battery_binary_sensor_) {
-        this->battery_binary_sensor_->publish_state((status & MICRON_BATTERY_MASK) == MICRON_BATTERY_MASK);
-      }
-      if (this->zonea_binary_sensor_) {
-        this->zonea_binary_sensor_->publish_state((status & MICRON_ZONE_A_MASK) == MICRON_ZONE_A_MASK);
-      }
-      if (this->zoneb_binary_sensor_) {
-        this->zoneb_binary_sensor_->publish_state((status & MICRON_ZONE_B_MASK) == MICRON_ZONE_B_MASK);
-      }
-      if (this->zonec_binary_sensor_) {
-        this->zonec_binary_sensor_->publish_state((status & MICRON_ZONE_C_MASK) == MICRON_ZONE_C_MASK);
-      }
-      if (this->zoned_binary_sensor_) {
-        this->zoned_binary_sensor_->publish_state((status & MICRON_ZONE_D_MASK) == MICRON_ZONE_D_MASK);
+      if (!this->has_published_state_ || status != this->last_published_status_) {
+        this->last_published_status_ = status;
+
+        if (this->m_binary_sensor_) {
+          this->m_binary_sensor_->publish_state((status & MICRON_M_MASK) == MICRON_M_MASK);
+        }
+        if (this->battery_binary_sensor_) {
+          this->battery_binary_sensor_->publish_state((status & MICRON_BATTERY_MASK) == MICRON_BATTERY_MASK);
+        }
+        if (this->zonea_binary_sensor_) {
+          this->zonea_binary_sensor_->publish_state((status & MICRON_ZONE_A_MASK) == MICRON_ZONE_A_MASK);
+        }
+        if (this->zoneb_binary_sensor_) {
+          this->zoneb_binary_sensor_->publish_state((status & MICRON_ZONE_B_MASK) == MICRON_ZONE_B_MASK);
+        }
+        if (this->zonec_binary_sensor_) {
+          this->zonec_binary_sensor_->publish_state((status & MICRON_ZONE_C_MASK) == MICRON_ZONE_C_MASK);
+        }
+        if (this->zoned_binary_sensor_) {
+          this->zoned_binary_sensor_->publish_state((status & MICRON_ZONE_D_MASK) == MICRON_ZONE_D_MASK);
+        }
+
+        if (this->beep1_binary_sensor_) {
+          this->beep1_binary_sensor_->publish_state((status & MICRON_KEY_BEEP_1_MASK) == MICRON_KEY_BEEP_1_MASK);
+        }
+        if (this->beep3_binary_sensor_) {
+          this->beep3_binary_sensor_->publish_state((status & MICRON_KEY_BEEP_3_MASK) == MICRON_KEY_BEEP_3_MASK);
+        }
+
+        if (this->zone1_binary_sensor_) {
+          this->zone1_binary_sensor_->publish_state((status & MICRON_ZONE_1_MASK) == MICRON_ZONE_1_MASK);
+        }
+        if (this->zone2_binary_sensor_) {
+          this->zone2_binary_sensor_->publish_state((status & MICRON_ZONE_2_MASK) == MICRON_ZONE_2_MASK);
+        }
+        if (this->zone3_binary_sensor_) {
+          this->zone3_binary_sensor_->publish_state((status & MICRON_ZONE_3_MASK) == MICRON_ZONE_3_MASK);
+        }
+        if (this->zone4_binary_sensor_) {
+          this->zone4_binary_sensor_->publish_state((status & MICRON_ZONE_4_MASK) == MICRON_ZONE_4_MASK);
+        }
+        if (this->zone5_binary_sensor_) {
+          this->zone5_binary_sensor_->publish_state((status & MICRON_ZONE_5_MASK) == MICRON_ZONE_5_MASK);
+        }
+        if (this->zone6_binary_sensor_) {
+          this->zone6_binary_sensor_->publish_state((status & MICRON_ZONE_6_MASK) == MICRON_ZONE_6_MASK);
+        }
+        if (this->zone7_binary_sensor_) {
+          this->zone7_binary_sensor_->publish_state((status & MICRON_ZONE_7_MASK) == MICRON_ZONE_7_MASK);
+        }
+        if (this->zone8_binary_sensor_) {
+          this->zone8_binary_sensor_->publish_state((status & MICRON_ZONE_8_MASK) == MICRON_ZONE_8_MASK);
+        }
+        if (this->zone9_binary_sensor_) {
+          this->zone9_binary_sensor_->publish_state((status & MICRON_ZONE_9_MASK) == MICRON_ZONE_9_MASK);
+        }
+        if (this->zone10_binary_sensor_) {
+          this->zone10_binary_sensor_->publish_state((status & MICRON_ZONE_10_MASK) == MICRON_ZONE_10_MASK);
+        }
+        if (this->zone11_binary_sensor_) {
+          this->zone11_binary_sensor_->publish_state((status & MICRON_ZONE_11_MASK) == MICRON_ZONE_11_MASK);
+        }
+        if (this->zone12_binary_sensor_) {
+          this->zone12_binary_sensor_->publish_state((status & MICRON_ZONE_12_MASK) == MICRON_ZONE_12_MASK);
+        }
+        if (this->zone13_binary_sensor_) {
+          this->zone13_binary_sensor_->publish_state((status & MICRON_ZONE_13_MASK) == MICRON_ZONE_13_MASK);
+        }
+        if (this->zone14_binary_sensor_) {
+          this->zone14_binary_sensor_->publish_state((status & MICRON_ZONE_14_MASK) == MICRON_ZONE_14_MASK);
+        }
+        if (this->zone15_binary_sensor_) {
+          this->zone15_binary_sensor_->publish_state((status & MICRON_ZONE_15_MASK) == MICRON_ZONE_15_MASK);
+        }
+        if (this->zone16_binary_sensor_) {
+          this->zone16_binary_sensor_->publish_state((status & MICRON_ZONE_16_MASK) == MICRON_ZONE_16_MASK);
+        }
+
+        if (this->night_binary_sensor_) {
+          this->night_binary_sensor_->publish_state((status & MICRON_NIGHT_ARMED_MASK) == MICRON_NIGHT_ARMED_MASK);
+        }
+        if (this->test2_binary_sensor_) {
+          this->test2_binary_sensor_->publish_state((status & MICRON_0800_MASK) == MICRON_0800_MASK);
+        }
       }
 
-      if (this->beep1_binary_sensor_) {
-        this->beep1_binary_sensor_->publish_state((status & MICRON_KEY_BEEP_1_MASK) == MICRON_KEY_BEEP_1_MASK);
+      if (!this->has_published_state_ || is_connected != this->last_published_connected_) {
+        this->last_published_connected_ = is_connected;
+        if (this->connected_binary_sensor_) {
+          this->connected_binary_sensor_->publish_state(is_connected);
+        }
       }
-      if (this->beep3_binary_sensor_) {
-        this->beep3_binary_sensor_->publish_state((status & MICRON_KEY_BEEP_3_MASK) == MICRON_KEY_BEEP_3_MASK);
-      }
-
-      if (this->zone1_binary_sensor_) {
-        this->zone1_binary_sensor_->publish_state((status & MICRON_ZONE_1_MASK) == MICRON_ZONE_1_MASK);
-      }
-      if (this->zone2_binary_sensor_) {
-        this->zone2_binary_sensor_->publish_state((status & MICRON_ZONE_2_MASK) == MICRON_ZONE_2_MASK);
-      }
-      if (this->zone3_binary_sensor_) {
-        this->zone3_binary_sensor_->publish_state((status & MICRON_ZONE_3_MASK) == MICRON_ZONE_3_MASK);
-      }
-      if (this->zone4_binary_sensor_) {
-        this->zone4_binary_sensor_->publish_state((status & MICRON_ZONE_4_MASK) == MICRON_ZONE_4_MASK);
-      }
-      if (this->zone5_binary_sensor_) {
-        this->zone5_binary_sensor_->publish_state((status & MICRON_ZONE_5_MASK) == MICRON_ZONE_5_MASK);
-      }
-      if (this->zone6_binary_sensor_) {
-        this->zone6_binary_sensor_->publish_state((status & MICRON_ZONE_6_MASK) == MICRON_ZONE_6_MASK);
-      }
-      if (this->zone7_binary_sensor_) {
-        this->zone7_binary_sensor_->publish_state((status & MICRON_ZONE_7_MASK) == MICRON_ZONE_7_MASK);
-      }
-      if (this->zone8_binary_sensor_) {
-        this->zone8_binary_sensor_->publish_state((status & MICRON_ZONE_8_MASK) == MICRON_ZONE_8_MASK);
-      }
-      if (this->zone9_binary_sensor_) {
-        this->zone9_binary_sensor_->publish_state((status & MICRON_ZONE_9_MASK) == MICRON_ZONE_9_MASK);
-      }
-      if (this->zone10_binary_sensor_) {
-        this->zone10_binary_sensor_->publish_state((status & MICRON_ZONE_10_MASK) == MICRON_ZONE_10_MASK);
-      }
-      if (this->zone11_binary_sensor_) {
-        this->zone11_binary_sensor_->publish_state((status & MICRON_ZONE_11_MASK) == MICRON_ZONE_11_MASK);
-      }
-      if (this->zone12_binary_sensor_) {
-        this->zone12_binary_sensor_->publish_state((status & MICRON_ZONE_12_MASK) == MICRON_ZONE_12_MASK);
-      }
-      if (this->zone13_binary_sensor_) {
-        this->zone13_binary_sensor_->publish_state((status & MICRON_ZONE_13_MASK) == MICRON_ZONE_13_MASK);
-      }
-      if (this->zone14_binary_sensor_) {
-        this->zone14_binary_sensor_->publish_state((status & MICRON_ZONE_14_MASK) == MICRON_ZONE_14_MASK);
-      }
-      if (this->zone15_binary_sensor_) {
-        this->zone15_binary_sensor_->publish_state((status & MICRON_ZONE_15_MASK) == MICRON_ZONE_15_MASK);
-      }
-      if (this->zone16_binary_sensor_) {
-        this->zone16_binary_sensor_->publish_state((status & MICRON_ZONE_16_MASK) == MICRON_ZONE_16_MASK);
-      }
+      this->has_published_state_ = true;
 
       if (this->keypad_text_sensor_ && this->command_dedupe_.next(command) && command != 0x00) {
         char buf[8];
@@ -452,19 +522,9 @@ namespace esphome
         }
         this->status_text_sensor_->publish_state(buf);
       }
-      if (this->connected_binary_sensor_) {
-        this->connected_binary_sensor_->publish_state(is_connected);
-      }
 
-      if (this->night_binary_sensor_) {
-        this->night_binary_sensor_->publish_state((status & MICRON_NIGHT_ARMED_MASK) == MICRON_NIGHT_ARMED_MASK);
-      }
-      if (this->test2_binary_sensor_) {
-        this->test2_binary_sensor_->publish_state((status & MICRON_0800_MASK) == MICRON_0800_MASK);
-      }
-
-      if (!this->command_queue_.empty() && (millis() - this->last_command_ms_) >= MICRON_MAX_COMMAND_DELAY_MS) {
-        this->last_command_ms_ = millis();
+      if (!this->command_queue_.empty() && (now_ms - this->last_command_ms_) >= MICRON_MAX_COMMAND_DELAY_MS) {
+        this->last_command_ms_ = now_ms;
         auto next_cmd = this->command_queue_.front();
         ESP_LOGD(TAG, "Write command: 0x%02x", next_cmd);
         this->store_.write(next_cmd, 2);
@@ -479,6 +539,7 @@ namespace esphome
     void MicronComponent::update() {
       uint8_t command;
       uint32_t status;
+      uint32_t blinking;
       uint32_t interrupts;
       uint32_t glitches;
       uint32_t bits_received;
@@ -498,6 +559,7 @@ namespace esphome
         InterruptLock lock;
         command = this->store_.command;
         status = this->store_.status;
+        blinking = this->store_.blinking_status;
         interrupts = this->store_.interrupts;
         glitches = this->store_.glitches;
         bits_received = this->store_.bits_received;
@@ -521,7 +583,7 @@ namespace esphome
         this->store_.max_gap_us = 0;
       }
 
-      ESP_LOGD(TAG, "Command: 0x%02x, Status: 0x%08" PRIx32, command, status);
+      ESP_LOGD(TAG, "Command: 0x%02x, Status: 0x%08" PRIx32 ", Blinking: 0x%08" PRIx32, command, status, blinking);
       ESP_LOGD(TAG, "Interrupts: %" PRIu32 ", Glitches: %" PRIu32 ", Bits: %" PRIu32 ", Packets: %" PRIu32 ", Interference: %" PRIu32 ", Commands Sent: %" PRIu32,
         interrupts,
         glitches,
