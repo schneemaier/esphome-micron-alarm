@@ -1,0 +1,808 @@
+/*
+ * Micron MX-900 Standalone Panel Emulator & Protocol Tester
+ * Target: Wemos D1 Mini (ESP8266 / ESP8285, 1 MB Flash, 80 MHz)
+ *
+ * Drives a disconnected Micron MX-900 (or MX-1610 / MX-800 / MX-600) keypad on
+ * the bench using hardware Timer1 (FRC1) in both:
+ *   - 24-bit (8-zone Z8020C) mode: 1 keypad RX byte + 16 panel status bits
+ *   - 40-bit (16-zone Z16040C) mode: 1 keypad RX byte + 32 panel status bits
+ *     with 4-subframe (byte[2] & 0xC0: 10 -> 01 -> 11 -> 00) support
+ *
+ * Zero external libraries required (uses built-in ESP8266WiFi + ESP8266WebServer).
+ * See README.md and schematic.svg in this folder for wiring & Debian Linux build steps.
+ */
+
+#include <Arduino.h>
+#include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include "bus_engine.h"
+
+using namespace micron_tester;
+
+// ============================================================================
+// USER CONFIGURATION
+// ============================================================================
+
+// Optional home Wi-Fi (STA). Leave WIFI_STA_SSID empty to always start AP mode.
+static const char *WIFI_STA_SSID = "";
+static const char *WIFI_STA_PASS = "";
+
+// Standalone Access Point fallback (default: http://192.168.4.1)
+static const char *WIFI_AP_SSID  = "Micron-MX900-Tester";
+static const char *WIFI_AP_PASS  = "micron1234";
+
+// RX hardware default (also toggleable live in the Web UI and Serial console):
+//   false = Option A (Active inverting RX via Q3 BC182 transistor)
+//   true  = Option B (Passive 2-resistor voltage divider on D2)
+static constexpr bool DEFAULT_DATA_IN_INVERTED = false;
+
+// Wemos D1 Mini GPIOs (all safe non-boot-strapping pins)
+static constexpr uint8_t PIN_CLK_OUT  = 5;   // D1 (GPIO5)  -> Q1 BC182 base via R1 (2.2k)
+static constexpr uint8_t PIN_DATA_IN  = 4;   // D2 (GPIO4)  <- Q3 collector (Opt A) or divider (Opt B)
+static constexpr uint8_t PIN_DATA_OUT = 14;  // D5 (GPIO14) -> Q2 BC182 base via R4 (2.2k)
+
+// ============================================================================
+// GLOBAL STATE & TIMER1 HARDWARE ENGINE
+// ============================================================================
+
+static BusEngine g_engine;
+static ESP8266WebServer g_server(80);
+
+// Keypad event history maintained in main loop for Web UI
+struct UiKeyEntry {
+  uint8_t code;
+  uint32_t frame;
+  uint32_t ms;
+};
+static constexpr uint8_t UI_LOG_SIZE = 12;
+static UiKeyEntry g_ui_log[UI_LOG_SIZE];
+static uint8_t g_ui_log_count = 0;
+
+// Serial console line buffer
+static char g_serial_buf[96];
+static uint8_t g_serial_len = 0;
+
+// Fast IRAM GPIO helpers (ESP8266 GPIO0..15)
+static inline void IRAM_ATTR gpio_fast_write(uint8_t pin, bool high) {
+  if (high) {
+    GPOS = (1UL << pin);
+  } else {
+    GPOC = (1UL << pin);
+  }
+}
+
+static inline bool IRAM_ATTR gpio_fast_read(uint8_t pin) {
+  return ((GPI >> pin) & 1UL) != 0;
+}
+
+static void IRAM_ATTR bus_timer_isr() {
+  const bool clk_inv = g_engine.cfg.clk_out_inv;
+  const bool do_inv  = g_engine.cfg.data_out_inv;
+  const bool di_inv  = g_engine.cfg.data_in_inv;
+
+  BusStepResult res = g_engine.step(
+      [clk_inv](bool pull_low) IRAM_ATTR {
+        gpio_fast_write(PIN_CLK_OUT, pull_low ^ clk_inv);
+      },
+      [do_inv](bool bit_one) IRAM_ATTR {
+        gpio_fast_write(PIN_DATA_OUT, bit_one ^ do_inv);
+      },
+      [di_inv]() IRAM_ATTR -> bool {
+        return gpio_fast_read(PIN_DATA_IN) ^ di_inv;
+      });
+
+  // TIM_DIV16 at 80 MHz = 5 ticks per microsecond (max 23-bit = 8,388,607 ticks)
+  uint32_t ticks = res.next_delay_us * 5UL;
+  if (ticks < 250UL) ticks = 250UL;
+  if (ticks > 8000000UL) ticks = 8000000UL;
+  timer1_write(ticks);
+}
+
+// ============================================================================
+// EMBEDDED WEB UI (PROGMEM — ZERO EXTERNAL DEPENDENCIES)
+// ============================================================================
+
+static const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Micron MX-900 Panel Emulator</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--bd:#334155;--tx:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--on:#22c55e;--blk:#f59e0b;--err:#ef4444}
+*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--tx);padding:12px;max-width:1040px;margin-inline:auto}
+h1{font-size:1.25rem;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.badge{font-size:.78rem;padding:3px 9px;border-radius:99px;background:#1e3a5f;color:var(--acc);border:1px solid #0284c7}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{justify-content:space-between}
+button{background:#334155;color:var(--tx);border:1px solid #475569;border-radius:7px;padding:7px 12px;cursor:pointer;font-size:.86rem;font-weight:600}
+button:hover{filter:brightness(1.15)}
+button.act{background:#0284c7;border-color:#38bdf8}
+button.ok{background:#15803d;border-color:#22c55e}
+button.warn{background:#b45309;border-color:#f59e0b}
+button.danger{background:#991b1b;border-color:#ef4444}
+input,select{background:#0f172a;color:var(--tx);border:1px solid #475569;border-radius:6px;padding:6px 8px;font-size:.86rem}
+input.hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;width:120px}
+.byte-grp{margin-top:10px}
+.byte-hdr{font-size:.82rem;color:var(--mut);margin-bottom:5px;display:flex;justify-content:space-between}
+.bits{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+@media(max-width:680px){.bits{grid-template-columns:repeat(4,1fr)}}
+.bit{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;border-radius:7px;border:1px solid #475569;background:#0f172a;cursor:pointer;user-select:none;min-height:56px;text-align:center;transition:background .1s}
+.bit .bn{font-size:.68rem;color:var(--mut);font-family:monospace}
+.bit .bl{font-size:.78rem;font-weight:700;margin-top:2px;line-height:1.15}
+.bit .bs{font-size:.65rem;margin-top:2px;opacity:.85}
+.bit.st1{background:#14532d;border-color:var(--on);color:#dcfce7}
+.bit.st2{background:#78350f;border-color:var(--blk);color:#fef3c7}
+.bit.locked{opacity:.45;border-style:dashed}
+.rx-box{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.rx-big{font-family:monospace;font-size:1.35rem;font-weight:700;color:var(--acc);background:#0f172a;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);min-width:190px;text-align:center}
+.log{font-family:monospace;font-size:.78rem;color:#cbd5e1;max-height:76px;overflow-y:auto;background:#0f172a;padding:6px 8px;border-radius:6px;border:1px solid var(--bd);flex:1;min-width:220px}
+.mut{color:var(--mut);font-size:.8rem}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+details summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:.9rem}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px}
+label.fld{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--mut)}
+</style>
+</head>
+<body>
+<h1>
+  <span>Micron MX-900 Panel Emulator</span>
+  <span class="badge" id="hdrStat">Connecting...</span>
+</h1>
+
+<div class="card">
+  <div class="row sp">
+    <div class="row">
+      <button id="m24" onclick="setMode(24)">24-bit (8-Zone Z8020C)</button>
+      <button id="m40" onclick="setMode(40)">40-bit (16-Zone Z16040C)</button>
+    </div>
+    <div class="row">
+      <button id="txBtn" onclick="toggleTx()">TX: ON</button>
+      <span class="mut" id="frmCnt">Frames: 0</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row sp" style="margin-bottom:8px">
+    <strong>Keypad RX Monitor (Bits 0–7)</strong>
+    <div class="row">
+      <button id="rxQ3" onclick="setRxHw(false)" title="Option A: Q3 BC182 inverting RX">RX: Q3 BC182</button>
+      <button id="rxDiv" onclick="setRxHw(true)" title="Option B: Passive 2-resistor divider">RX: Divider</button>
+      <button onclick="clearRx()">Clear</button>
+    </div>
+  </div>
+  <div class="rx-box">
+    <div class="rx-big" id="rxBig">0x00 (None)</div>
+    <div class="log" id="rxLog">Press any key on MX-900...</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row sp">
+    <strong>Panel Status Bits <span class="mut">(Click bit: OFF &rarr; ON &rarr; BLINK)</span></strong>
+    <div class="row">
+      <input id="hexSolid" class="hex" placeholder="Solid hex">
+      <input id="hexBlink" class="hex" placeholder="Blink hex">
+      <button onclick="applyHex()">Apply Hex</button>
+      <button onclick="clearBits()">Clear</button>
+      <button onclick="allOn()">All ON</button>
+    </div>
+  </div>
+
+  <div id="sfBar" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
+    <div class="row sp">
+      <div class="row">
+        <span class="mut">40-bit Subframes (byte[2] &amp; 0xC0):</span>
+        <button id="sfm0" onclick="setSfMode(0)">Auto (Mirror All)</button>
+        <button id="sfm1" onclick="setSfMode(1)">Auto (Edit 4 SFs)</button>
+        <button id="sfm2" onclick="setSfMode(2)">Manual Raw 32b</button>
+      </div>
+    </div>
+    <div class="tabs" id="sfTabs" style="display:none">
+      <button id="sft0" onclick="selSf(0)">SF0: 10 (0x80)</button>
+      <button id="sft1" onclick="selSf(1)">SF1: 01 (0x40)</button>
+      <button id="sft2" onclick="selSf(2)">SF2: 11 (0xC0)</button>
+      <button id="sft3" onclick="selSf(3)">SF3: 00 (0x00)</button>
+    </div>
+  </div>
+
+  <div id="bitGrid"></div>
+</div>
+
+<div class="card">
+  <div class="row sp">
+    <strong>Bit-Walker (1-Bit Reverse-Engineering Stepper)</strong>
+    <span class="mut" id="walkInfo">Idle</span>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button onclick="walkStep(-1)">&larr; Prev Bit</button>
+    <button onclick="walkStep(1)">Next Bit &rarr;</button>
+    <button id="walkBtn" onclick="toggleWalk()">Auto-Walk (2s)</button>
+    <label class="row mut" style="gap:4px">
+      <input type="checkbox" id="keepBase" checked>
+      Keep Base Hex:
+      <input id="baseHex" class="hex" value="00200000" style="width:96px">
+    </label>
+  </div>
+</div>
+
+<div class="card">
+  <strong style="display:block;margin-bottom:8px">Real Capture &amp; Test Presets</strong>
+  <div class="row" id="presetBar"></div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Timing &amp; Hardware Polarity Settings</summary>
+    <div class="grid2">
+      <label class="fld">CLK Low (&mu;s)<input id="tLow" type="number" min="50" max="2000"></label>
+      <label class="fld">CLK High (&mu;s)<input id="tHigh" type="number" min="50" max="2000"></label>
+      <label class="fld">Frame Gap (&mu;s)<input id="tGap" type="number" min="1000" max="60000"></label>
+      <label class="fld">Blink Half-Cycles<input id="tBlk" type="number" min="1" max="50"></label>
+      <label class="fld">CLK_OUT Invert<select id="tClkInv"><option value="0">OFF (BC182 Q1)</option><option value="1">ON</option></select></label>
+      <label class="fld">DATA_OUT Invert<select id="tDoInv"><option value="0">OFF (BC182 Q2)</option><option value="1">ON</option></select></label>
+      <label class="fld">DATA_IN Invert<select id="tDiInv"><option value="0">OFF (Opt A: Q3)</option><option value="1">ON (Opt B: Divider)</option></select></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="act" onclick="applyTiming()">Save Timing</button>
+      <button onclick="resetTiming()">Reset Mode Defaults</button>
+    </div>
+  </details>
+</div>
+
+<script>
+const L24 = [
+  {name:'Byte 1 (bits 15..8)', shift:8, labels:['Beep 1','Zone B','M (Mains)','Battery/AC','0x0800?','Night Arm','Zone 8','Zone 7']},
+  {name:'Byte 2 (bits 7..0)',  shift:0, labels:['Beep 3','Zone A','Zone 6','Zone 5','Zone 4','Zone 3','Zone 2','Zone 1']}
+];
+const L40 = [
+  {name:'Byte 1 (bits 31..24 — Status / Partitions / Beep?)', shift:24, labels:['B1.7','B1.6','B1.5','B1.4','B1.3 (Alm)','B1.2 (Alm)','B1.1 (Alm)','B1.0 (Alm)']},
+  {name:'Byte 2 (bits 23..16 — Subframe + Icons)',            shift:16, labels:['SF1 (0x80)','SF0 (0x40)','AC/Power','B2.4','Fault !','B2.2 (Alm)','B2.1','B2.0']},
+  {name:'Byte 3 (bits 15..8 — Zones 1..8 MSB-first)',         shift:8,  labels:['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5','Zone 6','Zone 7','Zone 8']},
+  {name:'Byte 4 (bits 7..0 — Zones 9..16 MSB-first)',         shift:0,  labels:['Zone 9','Zone 10','Zone 11','Zone 12','Zone 13','Zone 14','Zone 15','Zone 16']}
+];
+
+let st = null;
+let editSf = 0;
+let walkIdx = -1;
+let walkTimer = null;
+let timingLoaded = false;
+
+function hexPad(v, n){ return ((v>>>0).toString(16).toUpperCase()).padStart(n,'0'); }
+
+async function postCfg(obj){
+  const body = new URLSearchParams(obj).toString();
+  await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  await poll(true);
+}
+
+async function poll(force){
+  try{
+    const r = await fetch('/api/state');
+    st = await r.json();
+    render(force);
+  }catch(e){
+    document.getElementById('hdrStat').textContent='Offline';
+  }
+}
+
+function curIdx(){ return (st.bits===40 && st.sf_mode===1) ? editSf : 0; }
+
+function render(force){
+  if(!st) return;
+  const is40 = st.bits===40;
+  document.getElementById('hdrStat').textContent = (is40?'40-bit 16-Zone':'24-bit 8-Zone') + (st.tx?' • TX':' • PAUSED');
+  document.getElementById('m24').className = !is40?'act':'';
+  document.getElementById('m40').className = is40?'act':'';
+  const txb = document.getElementById('txBtn');
+  txb.textContent = st.tx ? 'TX: ON' : 'TX: PAUSED';
+  txb.className = st.tx ? 'ok' : 'danger';
+  document.getElementById('frmCnt').textContent = 'Frames: ' + st.frames;
+
+  document.getElementById('rxQ3').className = !st.di_inv ? 'act' : '';
+  document.getElementById('rxDiv').className = st.di_inv ? 'act' : '';
+  document.getElementById('rxBig').textContent = '0x' + hexPad(st.rx_key,2) + ' (' + st.rx_label + ')';
+  const lg = st.rx_log || [];
+  document.getElementById('rxLog').innerHTML = lg.length
+    ? lg.map(e=>'F#'+e.f+': 0x'+hexPad(e.c,2)+' ['+e.l+']').reverse().join('<br>')
+    : 'Raw current byte: 0x'+hexPad(st.rx_raw,2)+' — press a key on MX-900';
+
+  document.getElementById('sfBar').style.display = is40 ? 'block' : 'none';
+  for(let i=0;i<3;i++) document.getElementById('sfm'+i).className = (st.sf_mode===i)?'act':'';
+  document.getElementById('sfTabs').style.display = (is40 && st.sf_mode===1)?'flex':'none';
+  for(let i=0;i<4;i++) document.getElementById('sft'+i).className = (editSf===i)?'act':'';
+
+  const idx = curIdx();
+  const sVal = parseInt(st.solid[idx],16)>>>0;
+  const bVal = parseInt(st.blink[idx],16)>>>0;
+  const digits = is40 ? 8 : 4;
+  if(force || document.activeElement.id!=='hexSolid') document.getElementById('hexSolid').value = hexPad(sVal,digits);
+  if(force || document.activeElement.id!=='hexBlink') document.getElementById('hexBlink').value = hexPad(bVal,digits);
+
+  const defs = is40 ? L40 : L24;
+  let html = '';
+  for(const g of defs){
+    const bSolid = (sVal >>> g.shift) & 0xFF;
+    const bBlink = (bVal >>> g.shift) & 0xFF;
+    html += '<div class="byte-grp"><div class="byte-hdr"><span>'+g.name+'</span><span>Solid: 0x'+hexPad(bSolid,2)+' | Blink: 0x'+hexPad(bBlink,2)+'</span></div><div class="bits">';
+    for(let k=0;k<8;k++){
+      const bitPos = g.shift + (7-k);
+      const mask = (1 << bitPos) >>> 0;
+      const isB = (bVal & mask) !== 0;
+      const isS = !isB && ((sVal & mask) !== 0);
+      const cls = isB ? 'st2' : (isS ? 'st1' : '');
+      const locked = is40 && st.sf_mode!==2 && (bitPos===23 || bitPos===22);
+      const stTxt = locked ? 'AUTO SF' : (isB ? 'BLINK' : (isS ? 'ON' : 'OFF'));
+      html += '<div class="bit '+cls+(locked?' locked':'')+'" onclick="toggleBit('+bitPos+','+(locked?1:0)+')">'
+            + '<div class="bn">b'+bitPos+' (0x'+hexPad(1<<(7-k),2)+')</div>'
+            + '<div class="bl">'+g.labels[k]+'</div>'
+            + '<div class="bs">'+stTxt+'</div></div>';
+    }
+    html += '</div></div>';
+  }
+  document.getElementById('bitGrid').innerHTML = html;
+
+  renderPresets(is40);
+
+  if(!timingLoaded || force){
+    document.getElementById('tLow').value = st.low_us;
+    document.getElementById('tHigh').value = st.high_us;
+    document.getElementById('tGap').value = st.gap_us;
+    document.getElementById('tBlk').value = st.blink_half;
+    document.getElementById('tClkInv').value = st.clk_inv?1:0;
+    document.getElementById('tDoInv').value = st.do_inv?1:0;
+    document.getElementById('tDiInv').value = st.di_inv?1:0;
+    if(!timingLoaded) document.getElementById('baseHex').value = is40 ? '00200000' : '2000';
+    timingLoaded = true;
+  }
+}
+
+function renderPresets(is40){
+  const el = document.getElementById('presetBar');
+  if(el.dataset.mode === String(is40)) return;
+  el.dataset.mode = String(is40);
+  const list = is40 ? [
+    ['Standby (.lac)',      ()=>postCfg({bits:40,sf_mode:0,s0:'00200000',b0:'00000000'})],
+    ['Standby Z5+Z15 (.lac)',()=>postCfg({bits:40,sf_mode:1,s0:'00200000',s1:'00200000',s2:'00200000',s3:'00200802',b0:'0',b1:'0',b2:'0',b3:'0'})],
+    ['Alarming 4-SF (.lac)',()=>postCfg({bits:40,sf_mode:1,s0:'0824F000',s1:'082401E0',s2:'0824001C',s3:'08240E03',b0:'07000000',b1:'07000000',b2:'07000000',b3:'07000000'})],
+    ['Prog Address (.lac)', ()=>postCfg({bits:40,sf_mode:0,s0:'00000000',b0:'00000000'})],
+    ['Prog Addr 400 (.lac)',()=>postCfg({bits:40,sf_mode:0,s0:'0008F000',b0:'00000000'})],
+    ['All 16 Zones ON',     ()=>postCfg({bits:40,sf_mode:0,s0:'0020FFFF',b0:'00000000'})]
+  ] : [
+    ['Standby (Mains M)',   ()=>postCfg({bits:24,s0:'2000',b0:'0000'})],
+    ['Armed A + B',         ()=>postCfg({bits:24,s0:'6040',b0:'0000'})],
+    ['Night Armed',         ()=>postCfg({bits:24,s0:'2400',b0:'0000'})],
+    ['All Zones 1–8 ON',    ()=>postCfg({bits:24,s0:'233F',b0:'0000'})],
+    ['Zones 1–8 Blink',     ()=>postCfg({bits:24,s0:'2000',b0:'033F'})],
+    ['Battery + Beep 3',    ()=>postCfg({bits:24,s0:'3080',b0:'0000'})]
+  ];
+  el.innerHTML = '';
+  for(const [lbl,fn] of list){
+    const b = document.createElement('button');
+    b.textContent = lbl;
+    b.onclick = fn;
+    el.appendChild(b);
+  }
+}
+
+function setMode(bits){
+  stopWalk();
+  document.getElementById('baseHex').value = (bits===40)?'00200000':'2000';
+  const gap = (bits===40)?4460:20000;
+  postCfg({bits, gap_us: gap});
+}
+function toggleTx(){ postCfg({tx: st.tx?0:1}); }
+function setRxHw(div){ postCfg({di_inv: div?1:0}); }
+function clearRx(){ postCfg({clear_rx:1}); }
+function setSfMode(m){ postCfg({sf_mode:m}); }
+function selSf(i){ editSf=i; render(true); }
+
+function toggleBit(pos, locked){
+  if(locked) return;
+  const idx = curIdx();
+  let s = parseInt(st.solid[idx],16)>>>0;
+  let b = parseInt(st.blink[idx],16)>>>0;
+  const m = (1 << pos) >>> 0;
+  if(b & m){ b &= ~m; s &= ~m; }
+  else if(s & m){ s &= ~m; b |= m; }
+  else { s |= m; }
+  const p = {};
+  p['s'+idx] = hexPad(s,8);
+  p['b'+idx] = hexPad(b,8);
+  postCfg(p);
+}
+
+function applyHex(){
+  const idx = curIdx();
+  const s = document.getElementById('hexSolid').value.replace(/^0x/i,'') || '0';
+  const b = document.getElementById('hexBlink').value.replace(/^0x/i,'') || '0';
+  const p = {}; p['s'+idx]=s; p['b'+idx]=b;
+  postCfg(p);
+}
+function clearBits(){
+  stopWalk();
+  if(st.bits===40 && st.sf_mode===1) postCfg({s0:'0',s1:'0',s2:'0',s3:'0',b0:'0',b1:'0',b2:'0',b3:'0'});
+  else postCfg({s0:'0',b0:'0'});
+}
+function allOn(){
+  stopWalk();
+  const v = st.bits===40 ? 'FFFFFFFF' : 'FFFF';
+  postCfg({s0:v,b0:'0'});
+}
+
+function walkStep(dir){
+  const maxB = st.bits===40 ? 32 : 16;
+  if(walkIdx < 0) walkIdx = (dir>0) ? 0 : (maxB-1);
+  else walkIdx = (walkIdx + dir + maxB) % maxB;
+  const keep = document.getElementById('keepBase').checked;
+  const base = keep ? (parseInt(document.getElementById('baseHex').value.replace(/^0x/i,''),16)>>>0) : 0;
+  const mask = (1 << walkIdx) >>> 0;
+  const val = (base | mask) >>> 0;
+  const byteNum = (st.bits===40 ? 4 : 2) - Math.floor(walkIdx/8);
+  const bitInByte = walkIdx % 8;
+  document.getElementById('walkInfo').textContent =
+    'Testing bit b'+walkIdx+' (Byte '+byteNum+' bit '+bitInByte+', mask 0x'+hexPad(mask, st.bits===40?8:4)+')';
+  const idx = curIdx();
+  const p = {}; p['s'+idx] = hexPad(val,8); p['b'+idx] = '0';
+  postCfg(p);
+}
+function stopWalk(){
+  if(walkTimer){ clearInterval(walkTimer); walkTimer=null; }
+  document.getElementById('walkBtn').className='';
+  document.getElementById('walkBtn').textContent='Auto-Walk (2s)';
+}
+function toggleWalk(){
+  if(walkTimer){ stopWalk(); return; }
+  document.getElementById('walkBtn').className='warn';
+  document.getElementById('walkBtn').textContent='Stop Walk';
+  walkStep(1);
+  walkTimer = setInterval(()=>walkStep(1), 2000);
+}
+
+function applyTiming(){
+  postCfg({
+    low_us: document.getElementById('tLow').value,
+    high_us: document.getElementById('tHigh').value,
+    gap_us: document.getElementById('tGap').value,
+    blink_half: document.getElementById('tBlk').value,
+    clk_inv: document.getElementById('tClkInv').value,
+    do_inv: document.getElementById('tDoInv').value,
+    di_inv: document.getElementById('tDiInv').value
+  });
+}
+function resetTiming(){
+  postCfg({
+    low_us: 215,
+    high_us: 305,
+    gap_us: st.bits===40 ? 4460 : 20000,
+    blink_half: 2,
+    clk_inv: 0,
+    do_inv: 0
+  });
+}
+
+poll(true);
+setInterval(()=>poll(false), 300);
+</script>
+</body>
+</html>
+)rawliteral";
+
+// ============================================================================
+// HTTP HANDLERS
+// ============================================================================
+
+static void handle_root() {
+  g_server.send_P(200, "text/html", INDEX_HTML);
+}
+
+static void handle_state() {
+  BusConfig cfg;
+  uint32_t frames;
+  uint8_t rx_raw, rx_key;
+  uint32_t rx_events;
+
+  noInterrupts();
+  cfg = g_engine.cfg;
+  frames = g_engine.frame_count;
+  rx_raw = g_engine.last_rx_raw;
+  rx_key = g_engine.last_rx_key;
+  rx_events = g_engine.rx_key_events;
+  interrupts();
+
+  char json[1536];
+  int pos = snprintf(
+      json, sizeof(json),
+      "{\"bits\":%u,\"tx\":%u,\"sf_mode\":%u,\"blink_half\":%u,"
+      "\"solid\":[\"%08x\",\"%08x\",\"%08x\",\"%08x\"],"
+      "\"blink\":[\"%08x\",\"%08x\",\"%08x\",\"%08x\"],"
+      "\"low_us\":%u,\"high_us\":%u,\"gap_us\":%u,"
+      "\"clk_inv\":%u,\"do_inv\":%u,\"di_inv\":%u,"
+      "\"frames\":%lu,\"rx_raw\":%u,\"rx_key\":%u,\"rx_label\":\"%s\","
+      "\"rx_events\":%lu,\"rx_log\":[",
+      cfg.frame_bits, cfg.tx_enabled ? 1 : 0, cfg.sf_mode, cfg.blink_half_cycles,
+      static_cast<unsigned int>(cfg.sf_solid[0]), static_cast<unsigned int>(cfg.sf_solid[1]),
+      static_cast<unsigned int>(cfg.sf_solid[2]), static_cast<unsigned int>(cfg.sf_solid[3]),
+      static_cast<unsigned int>(cfg.sf_blink[0]), static_cast<unsigned int>(cfg.sf_blink[1]),
+      static_cast<unsigned int>(cfg.sf_blink[2]), static_cast<unsigned int>(cfg.sf_blink[3]),
+      cfg.low_us, cfg.high_us, cfg.gap_us,
+      cfg.clk_out_inv ? 1 : 0, cfg.data_out_inv ? 1 : 0, cfg.data_in_inv ? 1 : 0,
+      static_cast<unsigned long>(frames), rx_raw, rx_key, decode_keypad_code(rx_key),
+      static_cast<unsigned long>(rx_events));
+
+  for (uint8_t i = 0; i < g_ui_log_count && pos < static_cast<int>(sizeof(json) - 64); i++) {
+    if (i > 0) json[pos++] = ',';
+    pos += snprintf(json + pos, sizeof(json) - pos,
+                    "{\"f\":%lu,\"c\":%u,\"l\":\"%s\"}",
+                    static_cast<unsigned long>(g_ui_log[i].frame),
+                    g_ui_log[i].code,
+                    decode_keypad_code(g_ui_log[i].code));
+  }
+  snprintf(json + pos, sizeof(json) - pos, "]}");
+  g_server.send(200, "application/json", json);
+}
+
+static uint32_t parse_hex32(const String &s) {
+  return static_cast<uint32_t>(strtoul(s.c_str(), nullptr, 16));
+}
+
+static void handle_config() {
+  BusConfig cfg;
+  noInterrupts();
+  cfg = g_engine.cfg;
+  interrupts();
+
+  if (g_server.hasArg("bits")) {
+    int b = g_server.arg("bits").toInt();
+    cfg.frame_bits = (b == 24) ? 24 : 40;
+  }
+  if (g_server.hasArg("tx")) {
+    cfg.tx_enabled = g_server.arg("tx").toInt() != 0;
+  }
+  if (g_server.hasArg("sf_mode")) {
+    int m = g_server.arg("sf_mode").toInt();
+    if (m >= 0 && m <= 2) cfg.sf_mode = static_cast<uint8_t>(m);
+  }
+  if (g_server.hasArg("blink_half")) {
+    int h = g_server.arg("blink_half").toInt();
+    if (h < 1) h = 1;
+    if (h > 50) h = 50;
+    cfg.blink_half_cycles = static_cast<uint8_t>(h);
+  }
+
+  for (int i = 0; i < 4; i++) {
+    String sk = String("s") + i;
+    String bk = String("b") + i;
+    if (g_server.hasArg(sk)) cfg.sf_solid[i] = parse_hex32(g_server.arg(sk));
+    if (g_server.hasArg(bk)) cfg.sf_blink[i] = parse_hex32(g_server.arg(bk));
+  }
+
+  if (g_server.hasArg("low_us")) {
+    int v = g_server.arg("low_us").toInt();
+    if (v >= 50 && v <= 2000) cfg.low_us = static_cast<uint16_t>(v);
+  }
+  if (g_server.hasArg("high_us")) {
+    int v = g_server.arg("high_us").toInt();
+    if (v >= 50 && v <= 2000) cfg.high_us = static_cast<uint16_t>(v);
+  }
+  if (g_server.hasArg("gap_us")) {
+    int v = g_server.arg("gap_us").toInt();
+    if (v >= 1000 && v <= 60000) cfg.gap_us = static_cast<uint16_t>(v);
+  }
+  if (g_server.hasArg("clk_inv")) cfg.clk_out_inv = g_server.arg("clk_inv").toInt() != 0;
+  if (g_server.hasArg("do_inv"))  cfg.data_out_inv = g_server.arg("do_inv").toInt() != 0;
+  if (g_server.hasArg("di_inv"))  cfg.data_in_inv = g_server.arg("di_inv").toInt() != 0;
+
+  noInterrupts();
+  g_engine.cfg = cfg;
+  if (g_server.hasArg("clear_rx")) {
+    g_engine.last_rx_key = 0;
+    g_engine.rx_ring_tail = g_engine.rx_ring_head;
+  }
+  interrupts();
+
+  if (g_server.hasArg("clear_rx")) {
+    g_ui_log_count = 0;
+  }
+
+  g_server.send(200, "application/json", "{\"ok\":true}");
+}
+
+// ============================================================================
+// SERIAL CONSOLE (115200 BAUD FALLBACK)
+// ============================================================================
+
+static void print_status() {
+  BusConfig cfg;
+  uint32_t frames;
+  uint8_t rx_key;
+  noInterrupts();
+  cfg = g_engine.cfg;
+  frames = g_engine.frame_count;
+  rx_key = g_engine.last_rx_key;
+  interrupts();
+
+  Serial.printf("Mode=%ubit TX=%s SF=%u Solid0=0x%08x Blink0=0x%08x RX=%s Frames=%lu LastKey=0x%02x(%s)\n",
+                cfg.frame_bits, cfg.tx_enabled ? "ON" : "OFF", cfg.sf_mode,
+                static_cast<unsigned int>(cfg.sf_solid[0]),
+                static_cast<unsigned int>(cfg.sf_blink[0]),
+                cfg.data_in_inv ? "Divider" : "Q3",
+                static_cast<unsigned long>(frames),
+                rx_key, decode_keypad_code(rx_key));
+}
+
+static void handle_serial_line(char *line) {
+  while (*line == ' ' || *line == '\t') line++;
+  if (*line == '\0') return;
+
+  if (strcmp(line, "help") == 0) {
+    Serial.println(F("Commands: status | mode 24|40 | tx on|off | hex <solid> [blink] | sf auto|4sf|manual | rx q3|div"));
+    return;
+  }
+  if (strcmp(line, "status") == 0) {
+    print_status();
+    return;
+  }
+  if (strncmp(line, "mode ", 5) == 0) {
+    int b = atoi(line + 5);
+    noInterrupts();
+    g_engine.cfg.frame_bits = (b == 24) ? 24 : 40;
+    g_engine.cfg.gap_us = (b == 24) ? DEFAULT_GAP_24_US : DEFAULT_GAP_40_US;
+    interrupts();
+    print_status();
+    return;
+  }
+  if (strncmp(line, "tx ", 3) == 0) {
+    bool on = (strncmp(line + 3, "on", 2) == 0 || line[3] == '1');
+    noInterrupts();
+    g_engine.cfg.tx_enabled = on;
+    interrupts();
+    print_status();
+    return;
+  }
+  if (strncmp(line, "rx ", 3) == 0) {
+    bool div = (strncmp(line + 3, "div", 3) == 0);
+    noInterrupts();
+    g_engine.cfg.data_in_inv = div;
+    interrupts();
+    print_status();
+    return;
+  }
+  if (strncmp(line, "sf ", 3) == 0) {
+    uint8_t m = SF_AUTO_SHARED;
+    if (strncmp(line + 3, "4sf", 3) == 0) m = SF_AUTO_4SF;
+    else if (strncmp(line + 3, "manual", 6) == 0) m = SF_MANUAL;
+    noInterrupts();
+    g_engine.cfg.sf_mode = m;
+    interrupts();
+    print_status();
+    return;
+  }
+  if (strncmp(line, "hex ", 4) == 0) {
+    char *p = line + 4;
+    char *endp = nullptr;
+    uint32_t s = static_cast<uint32_t>(strtoul(p, &endp, 16));
+    uint32_t b = 0;
+    if (endp && *endp != '\0') b = static_cast<uint32_t>(strtoul(endp, nullptr, 16));
+    noInterrupts();
+    g_engine.cfg.sf_solid[0] = s;
+    g_engine.cfg.sf_blink[0] = b;
+    interrupts();
+    print_status();
+    return;
+  }
+  Serial.println(F("Unknown command. Type 'help'."));
+}
+
+static void poll_serial() {
+  while (Serial.available()) {
+    char c = static_cast<char>(Serial.read());
+    if (c == '\r' || c == '\n') {
+      g_serial_buf[g_serial_len] = '\0';
+      handle_serial_line(g_serial_buf);
+      g_serial_len = 0;
+    } else if (g_serial_len < sizeof(g_serial_buf) - 1) {
+      g_serial_buf[g_serial_len++] = c;
+    }
+  }
+}
+
+static void drain_rx_ring() {
+  while (true) {
+    KeypadEvent ev;
+    bool has = false;
+    noInterrupts();
+    if (g_engine.rx_ring_tail != g_engine.rx_ring_head) {
+      ev = g_engine.rx_ring[g_engine.rx_ring_tail];
+      g_engine.rx_ring_tail = static_cast<uint8_t>((g_engine.rx_ring_tail + 1) % BusEngine::RX_RING_SIZE);
+      has = true;
+    }
+    interrupts();
+    if (!has) break;
+
+    if (g_ui_log_count < UI_LOG_SIZE) {
+      g_ui_log[g_ui_log_count++] = UiKeyEntry{ev.code, ev.frame, millis()};
+    } else {
+      memmove(&g_ui_log[0], &g_ui_log[1], sizeof(UiKeyEntry) * (UI_LOG_SIZE - 1));
+      g_ui_log[UI_LOG_SIZE - 1] = UiKeyEntry{ev.code, ev.frame, millis()};
+    }
+    Serial.printf("[KEYPAD RX] Frame #%lu: 0x%02x -> %s\n",
+                  static_cast<unsigned long>(ev.frame),
+                  ev.code, decode_keypad_code(ev.code));
+  }
+}
+
+// ============================================================================
+// SETUP & LOOP
+// ============================================================================
+
+void setup() {
+  Serial.begin(115200);
+  delay(150);
+  Serial.println(F("\n=== Micron MX-900 Bench Emulator & Protocol Tester ==="));
+
+  // Configure bus pins safely in idle state BEFORE starting Timer1
+  pinMode(PIN_CLK_OUT, OUTPUT);
+  pinMode(PIN_DATA_OUT, OUTPUT);
+  pinMode(PIN_DATA_IN, INPUT);
+
+  g_engine.cfg.data_in_inv = DEFAULT_DATA_IN_INVERTED;
+  gpio_fast_write(PIN_CLK_OUT, false ^ g_engine.cfg.clk_out_inv);
+  gpio_fast_write(PIN_DATA_OUT, false ^ g_engine.cfg.data_out_inv);
+
+  // Connect Wi-Fi (STA if configured, otherwise standalone AP)
+  bool connected_sta = false;
+  if (WIFI_STA_SSID[0] != '\0') {
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_STA_SSID, WIFI_STA_PASS);
+    Serial.printf("Connecting to Wi-Fi '%s'", WIFI_STA_SSID);
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && (millis() - t0) < 10000UL) {
+      delay(250);
+      Serial.print('.');
+    }
+    Serial.println();
+    if (WiFi.status() == WL_CONNECTED) {
+      connected_sta = true;
+      Serial.print(F("Connected! Open http://"));
+      Serial.println(WiFi.localIP());
+    } else {
+      Serial.println(F("STA connection timed out, falling back to AP mode."));
+    }
+  }
+
+  if (!connected_sta) {
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASS);
+    Serial.printf("AP started: SSID='%s' PASS='%s'\n", WIFI_AP_SSID, WIFI_AP_PASS);
+    Serial.print(F("Open http://"));
+    Serial.println(WiFi.softAPIP());
+  }
+
+  // Start HTTP server
+  g_server.on("/", HTTP_GET, handle_root);
+  g_server.on("/api/state", HTTP_GET, handle_state);
+  g_server.on("/api/config", HTTP_POST, handle_config);
+  g_server.begin();
+
+  // Start hardware Timer1 bus emulator (TIM_DIV16 = 5 ticks/us at 80 MHz)
+  timer1_isr_init();
+  timer1_attachInterrupt(bus_timer_isr);
+  timer1_enable(TIM_DIV16, TIM_EDGE, TIM_SINGLE);
+  timer1_write(5000); // Start first frame in 1 ms
+
+  print_status();
+  Serial.println(F("Type 'help' for serial commands."));
+}
+
+void loop() {
+  g_server.handleClient();
+  drain_rx_ring();
+  poll_serial();
+}
