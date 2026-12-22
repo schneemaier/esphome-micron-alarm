@@ -1,134 +1,160 @@
-# ESPHome Micron Lynx Alarm
+# ESPHome Micron Alarm (`work` branch)
 
-Control Micron Lynx alarm system from ESPHome. 
+ESPHome custom component for interfacing **Micron** alarm panels (**SCORPION / Lynx** series) with Home Assistant using a standard 80 MHz **ESP8266 (Wemos D1 Mini)**.
 
-## Limitations
+## Current Status & Supported Panels
 
-This integration provides connectiviy to the alarm panel only, but does not yet implement native [alarm_control_panel](https://esphome.io/components/alarm_control_panel/index.html). See "Example Usage" section below for options how to integrate it into Home Assistant.
+| Panel Family | Frame Format | Status |
+|---|---|---|
+| **8-Zone** (`Micron SCORPION Z8020C` / Z4120C / Z6020C) | 24-bit (1 cmd + 2 status bytes, ~32 ms/frame) | **Verified working** — auto-detection, Zones 1–8, partitions A/B, 3-state (`OFF` / `ON` / `BLINKING` @ 2 Hz) indicators, bidirectional keypad reading & command sending |
+| **16-Zone** (`Micron SCORPION Z16040C`) | 40-bit (1 cmd + 4 status bytes, ~25 ms/frame, 4 subframes) | **Work in progress** — 40-bit bus capture & auto-detection verified; full 4-subframe status/icon decoding pending live 16-zone / MX-900 bench verification |
 
+- Tested with **ESPHome 2026.12+** (Arduino framework on ESP8266).
+- Uses a **single interrupt pin (`clock_pin` with `INTERRUPT_ANY_EDGE`)** — no second clock pin is required.
+- Includes a standalone ESP8266 **MX-900 Panel Emulator & Protocol Tester** in [`mx900-tester/`](mx900-tester/) for bench testing a disconnected MX-900 keypad in both 24-bit and 40-bit modes.
 
-## Schematic
+---
+
+## Hardware Schematic
 
 ![Schematic](Schematic.png)
 
-[Schematic PDF](Schematic.pdf)
+PDF version: [Schematic.pdf](Schematic.pdf)
 
+| Wemos D1 Mini Pin | Config Key | Notes |
+|---|---|---|
+| `D1` (`GPIO5`) | `clock_pin` (`inverted: true`) | Single `ANY_EDGE` interrupt pin |
+| `D2` (`GPIO4`) | `data_in_pin` (`inverted: true`) | Bus data input via voltage divider |
+| `D5` (`GPIO14`) | `data_out_pin` | Open-collector NPN driver to pull `DATA` low |
+| `D6` (`GPIO12`) | `siren_in_pin` *(optional, `inverted: true`)* | Siren status input |
+| `D8` (`GPIO15`) | `siren_out_pin` *(optional)* | Siren output control |
 
-## Install
+---
+
+## Bus Protocol Notes
+
+Physical `CLOCK` idles **HIGH (~12–13.8 V)** and `DATA` is open-collector **active-LOW** (hence `inverted: true` on `clock_pin` and `data_in_pin`). The two directions use opposite clock phases:
+
+1. **Keypad → Panel (cycles 0–7, 7-bit keypad scan code `0x40..0x01`):**
+   - Cycle 0 falling edge is the start pulse (`bit 7 = 0`).
+   - Keypad (or ESPHome) drives bits `6..0` (`0x40` down to `0x01`) on **physical rising edges 0–6** and releases `DATA` on **rising edge 7**.
+   - Panel (and ESPHome) samples keypad bits on **physical falling edges 1–7**.
+   - Each keypress is transmitted in **2 consecutive frames**.
+2. **Panel → Keypad (cycles 8–23 for 8-zone, 8–39 for 16-zone):**
+   - Panel updates status bits on **physical falling edges**; keypad and ESPHome sample them on **physical rising edges**.
+   - **8-Zone (`Z8020C`) 3-state decoding:** Every state repeats twice consecutively; blinking indicators toggle 2 frames ON / 2 frames OFF. The component applies a 3-frame majority noise filter and drives blinking `binary_sensor` entities synchronously at **2 Hz** (`250 ms` ON / `250 ms` OFF).
+   - **16-Zone (`Z16040C`) protocol findings so far:** 40-bit frames with ~4.46 ms inter-frame gap; `byte[2] & 0xC0` rotates through 4 subframes (`10 → 01 → 11 → 00`); Zones 1–16 are packed MSB-first in `byte[3..4]`; `byte[2] & 0x20` = AC/Power icon; `byte[2] & 0x08` = System Fault `!` / Data Entry Mode. Remaining `byte[1]`/`byte[2]` bits are being mapped via [`mx900-tester/`](mx900-tester/).
+
+---
+
+## Installation & Configuration
+
+### External Component
 
 ```yaml
 external_components:
   - source:
       type: git
-      url: https://github.com/muxa/esphome-micron-alarm
-
+      url: https://github.com/schneemaier/esphome-micron-alarm
+      ref: work
+    refresh: 10s
 ```
 
-## Usage
+### Component Usage
 
 ```yaml
 micron:
+  id: alarm1
   clock_pin:
     number: D1
     inverted: true
-  data_in_pin: 
+  data_in_pin:
     number: D2
     inverted: true
   data_out_pin: D5
+  siren_in_pin:       # optional
+    number: D6
+    inverted: true
+  siren_out_pin: D8   # optional
   update_interval: 60s
   connected:
     name: "Alarm Connected"
-  s1:
-    name: "Alarm S1 Indicator"
-  s2:
-    name: "Alarm S2 Indicator"
+  zoneA:
+    name: "Alarm Zone A Indicator"
+  zoneB:
+    name: "Alarm Zone B Indicator"
+  # zoneC / zoneD available for 16-zone panels
   m:
     name: "Alarm M Indicator"
+  battery:
+    name: "Alarm On Battery"
+  night:
+    name: "Alarm Night Armed"
   beep1:
     name: "Alarm Beep 1"
-  beep2:
-    name: "Alarm Beep 2"
   beep3:
     name: "Alarm Beep 3"
   zone1:
-    name: "Alarm Presence Living Room"
+    name: "Alarm Presence Zone 1"
   zone2:
-    name: "Alarm Presence Kitchen"
+    name: "Alarm Presence Zone 2"
   zone3:
-    name: "Alarm Presence Hallway"
+    name: "Alarm Presence Zone 3"
   zone4:
-    name: "Alarm Presence Bedrooom"
+    name: "Alarm Presence Zone 4"
   zone5:
-    name: "Alarm Presense Zone 5"
+    name: "Alarm Presence Zone 5"
+  zone6:
+    name: "Alarm Presence Zone 6"
+  zone7:
+    name: "Alarm Presence Zone 7"
+  zone8:
+    name: "Alarm Presence Zone 8"
+  # zone9..zone16 available for 16-zone panels
+  test2:
+    name: "Alarm Test 2"
+  siren:
+    name: "Siren Status"
+  keypad:
+    name: "Keypad"
+  status:
+    name: "Status"
 ```
 
-## Example Usage
+### Sending Keypad Commands
 
-To add the alarm to Home Assistant you have a couple of options:
+- **Key sequences (`0–9`, `*`, `#`) via ESPHome action:**
+  ```yaml
+  - micron.press:
+      id: alarm1
+      keys: "1234#"
+  ```
+- **Function keys (`F1`, `F2`, `F3`) or raw 7-bit keypad codes via lambda:**
+  ```yaml
+  - lambda: |-
+      id(alarm1).write(micron::MICRON_KEYPAD_F1);
+  ```
 
-### 1. Template Alarm control panel in HA
+See [example-config.yaml](example-config.yaml) for a complete ready-to-flash configuration including **ESPHome Web Server v3**, a **Keypad Command** text input box, and all **15 individual keypad buttons** (`1–9`, `*`, `0`, `#`, `F1`, `F2`, `F3`).
 
-Use the [example-config.yaml](example-config.yaml). It uses a [state machine](https://github.com/muxa/esphome-state-machine)):
+---
 
-```mermaid
-stateDiagram-v2
-  direction LR
-  [*] --> UNKNOWN
-  UNKNOWN --> ARMED_AWAY: S1_SOLID_ON
-  DISARMED --> ARMING: S1_ON_OR_FLASHING
-  UNKNOWN --> DISARMED: S1_OFF
-  ARMING --> DISARMED: S1_OFF
-  ARMED_AWAY --> DISARMED: S1_OFF
-  PENDING --> DISARMED: S1_OFF
-  ALARM --> DISARMED: S1_OFF
-  UNKNOWN --> ALARM: S1_FLASHING
-  ARMED_AWAY --> TRIGGERED: S1_FLASHING
-  TRIGGERED --> ALARM: S1_FLASHING
-  ARMING --> ALARM: S1_FLASHING
-  ARMED_AWAY --> PENDING: BEEP3_ON
-  ARMING --> ARMED_AWAY: BEEP3_OFF
-  TRIGGERED --> DISARMED: BEEP3_OFF
-  PENDING --> TRIGGERED: TIMEOUT
-  ARMED_AWAY --> TRIGGERED: SIREN_ON
-```
+## Standalone MX-900 Bench Emulator (`mx900-tester/`)
 
-One you have the device connectest HA, add a [Template Alarm control panel in HA](https://www.home-assistant.io/integrations/alarm_control_panel.template/):
+To verify 8-zone (24-bit) and reverse-engineer 16-zone (40-bit) icons, subframes, and buzzer tones directly on a disconnected **MX-900** keypad without needing a 16-zone alarm panel or ESPHome, see [`mx900-tester/README.md`](mx900-tester/README.md).
 
-```yaml
-alarm_control_panel:
-  - platform: template
-    panels:
-      home_alarm:
-        name: Home Alarm
-        value_template: >
-          {% if states('sensor.alarm_state') == "DISARMED" -%}
-            disarmed
-          {%- elif states('sensor.alarm_state') == "ARMING" -%}
-            arming
-          {%- elif states('sensor.alarm_state') == "ARMED_AWAY" -%}
-            armed_away
-          {%- elif states('sensor.alarm_state') == "PENDING" -%}
-            pending
-          {%- elif states('sensor.alarm_state') == "TRIGGERED" -%}
-            triggered
-          {%- elif states('sensor.alarm_state') == "ALARM" -%}
-            disarmed
-          {%- else -%}
-            unavailable
-          {%- endif %}
-        code_arm_required: false
-        arm_away:
-          service: esphome.alarm_arm_away
-        disarm:
-          service: esphome.alarm_disarm
-          data:
-            user_code: !secret alarm_code
-```
+It provides:
+- A standalone Arduino-ESP8266 sketch (`mx900-tester/mx900-tester.ino`) that fits in **1 MB flash** (`~27%` flash, zero third-party libraries) with an offline Web UI (`http://192.168.4.1`) for 24-bit / 40-bit mode switching, 16/32-bit `OFF/ON/BLINK` toggling, 4-subframe editing, a 1-bit Auto-Walker, and live keypad RX decoding.
+- Electrical schematic ([`mx900-tester/schematic.svg`](mx900-tester/schematic.svg) / [`mx900-tester/schematic.png`](mx900-tester/schematic.png)) using **BC182** NPN transistors (with both active `Q3` and passive resistor-divider RX options).
+- Step-by-step **Debian / Ubuntu Linux** compile and upload instructions via `arduino-cli`.
 
-With this configuration you'll have additional entities in Home Assistant:
+---
+
+## Home Assistant Integration
+
+This component exposes raw panel indicators, zone binary sensors, and keypad actions rather than a native ESPHome `alarm_control_panel`. You can integrate it with Home Assistant in two ways:
+
+1. **Home Assistant Template Alarm Control Panel:** Combine the `zoneA` / `zoneB` / `night` / `beep3` / `siren` binary sensors with an ESPHome service calling `micron.press` to arm/disarm.
+2. **ESPHome State Machine:** Use an ESPHome [state machine](https://github.com/muxa/esphome-state-machine) or ESPHome's `alarm_control_panel` (`template` platform) driven by the Micron binary sensors.
 
 ![HA Entities](ha-entities.png)
-
-### 2. Template Alarm Control Panel in ESPHome
-
-Use [Template Alarm Control Panel in ESPHome](https://esphome.io/components/alarm_control_panel/template) and adapt [example-config.yaml](example-config.yaml) accordinly. 
