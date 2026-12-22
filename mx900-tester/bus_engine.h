@@ -137,12 +137,16 @@ struct BusEngine {
     }
 
     if (this->phase == PHASE_CLK_FALL) {
-      // Physical falling edge of CLK: start bit cycle
-      drive_clk_low(true);
+      // Physical falling edge of CLK:
+      // For cycles 0..7 (Keypad -> Panel), the MX-900 drives each command bit on the
+      // preceding rising edge (R0..R6), so sample DATA_IN right before pulling CLK low.
       if (this->bit_idx < 8) {
-        // Cycles 0..7: release DATA so MX-900 keypad can transmit keypress
         drive_data_one(false);
+        bool bit_val = read_data_one();
+        this->rx_shift = static_cast<uint8_t>((this->rx_shift << 1) | (bit_val ? 1 : 0));
+        drive_clk_low(true);
       } else {
+        drive_clk_low(true);
         uint8_t shift = static_cast<uint8_t>((this->active_bits - 1) - this->bit_idx);
         bool bit_val = ((this->active_word >> shift) & 1UL) != 0;
         drive_data_one(bit_val);
@@ -153,12 +157,10 @@ struct BusEngine {
     }
 
     if (this->phase == PHASE_CLK_RISE) {
-      // Physical rising edge of CLK: sample keypad data (cycles 0..7)
+      // Physical rising edge of CLK:
+      // Keypad updates its next command bit on rising edges 0..6 (and releases on 7),
+      // and samples our status bits on rising edges >= 8.
       drive_clk_low(false);
-      if (this->bit_idx < 8) {
-        bool bit_val = read_data_one();
-        this->rx_shift = static_cast<uint8_t>((this->rx_shift << 1) | (bit_val ? 1 : 0));
-      }
       this->bit_idx++;
 
       if (this->bit_idx >= this->active_bits) {

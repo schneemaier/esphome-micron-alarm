@@ -106,10 +106,14 @@ namespace esphome
     class MicronDataProcessor {
     public:
       void start_frame(ISRInternalGPIOPin *pin_data_out);
-      void write_bit(ISRInternalGPIOPin *pin_data_out);
       void release_write(ISRInternalGPIOPin *pin_data_out);
-      bool read_bit(bool data, uint8_t frame_size);
-      uint8_t IRAM_ATTR bit_count() const { return this->read_bits_; }
+      // Physical falling edge (clock_active == true): reads keypad command bits during cycles 0..7
+      bool on_falling_edge(bool data, ISRInternalGPIOPin *pin_data_out);
+      // Physical rising edge (clock_active == false): writes 7-bit user command on cycles 0..6,
+      // releases data_out on cycle 7, and reads panel status bits on cycles >= 8.
+      // Returns true when frame_size cycles have completed.
+      bool on_rising_edge(bool data, uint8_t frame_size, ISRInternalGPIOPin *pin_data_out, bool allow_write);
+      uint8_t IRAM_ATTR bit_count() const { return this->cycle_; }
 
       MicronPacket packet;
       volatile uint8_t command_out = 0;
@@ -117,8 +121,7 @@ namespace esphome
 
     protected:
       uint8_t buffer_[MICRON_PACKET_LEN_16ZONE]{0}; // reserved for the 16-zone version
-      uint8_t read_bits_ = 0;
-      uint8_t write_bits_ = 0;
+      uint8_t cycle_ = 0;
       uint8_t active_command_ = 0;
       bool writing_active_ = false;
     };

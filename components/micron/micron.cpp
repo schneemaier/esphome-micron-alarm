@@ -46,8 +46,7 @@ namespace esphome
         this->writing_active_ = false;
       }
 
-      this->read_bits_ = 0;
-      this->write_bits_ = 0;
+      this->cycle_ = 0;
       for (uint8_t i = 0; i < MICRON_PACKET_LEN_16ZONE; i++) {
         this->buffer_[i] = 0;
       }
@@ -56,26 +55,7 @@ namespace esphome
         this->active_command_ = this->command_out;
         this->writing_active_ = true;
       }
-    }
-
-    void IRAM_ATTR MicronDataProcessor::write_bit(ISRInternalGPIOPin *pin_data_out) {
-      if (this->writing_active_) {
-        if (this->write_bits_ < MICRON_COMMAND_FRAME_SIZE) {
-          uint8_t bit_mask = static_cast<uint8_t>(1U << (MICRON_COMMAND_FRAME_SIZE - 1 - this->write_bits_));
-          bool out_bit = (this->active_command_ & bit_mask) != 0;
-          pin_data_out->digital_write(out_bit);
-          this->write_bits_++;
-        } else {
-          // 9th falling edge (after 8 command cycles): release data line and finish repeat
-          pin_data_out->digital_write(false);
-          this->writing_active_ = false;
-          if (this->command_repeat > 0) {
-            this->command_repeat--;
-          }
-        }
-      } else {
-        pin_data_out->digital_write(false);
-      }
+      pin_data_out->digital_write(false);
     }
 
     void IRAM_ATTR MicronDataProcessor::release_write(ISRInternalGPIOPin *pin_data_out) {
@@ -88,17 +68,54 @@ namespace esphome
       }
     }
 
-    bool IRAM_ATTR MicronDataProcessor::read_bit(bool data, uint8_t frame_size) {
-      if (this->read_bits_ < MICRON_FRAME_SIZE_16ZONE) {
-        uint8_t idx = this->read_bits_ / 8;
+    bool IRAM_ATTR MicronDataProcessor::on_falling_edge(bool data, ISRInternalGPIOPin *pin_data_out) {
+      // Cycles 0..7 (Keypad -> Panel):
+      // Keypad asserts each of the 7 command bits (0x40..0x01) on physical RISING edges 0..6,
+      // so DATA is stable across the HIGH phase and sampled on physical FALLING edges 1..7
+      // (falling edge 0 is the start bit, always 0).
+      if (this->cycle_ < MICRON_COMMAND_FRAME_SIZE) {
+        this->buffer_[MICRON_BYTE_COMMAND] =
+          static_cast<uint8_t>((this->buffer_[MICRON_BYTE_COMMAND] << 1) | (data ? 1 : 0));
+        return true;
+      }
+      // Cycles >= 8 (Panel -> Keypad): keep data_out released while panel drives status bits
+      pin_data_out->digital_write(false);
+      return false;
+    }
+
+    bool IRAM_ATTR MicronDataProcessor::on_rising_edge(bool data, uint8_t frame_size,
+                                                       ISRInternalGPIOPin *pin_data_out,
+                                                       bool allow_write) {
+      if (this->cycle_ < (MICRON_COMMAND_FRAME_SIZE - 1)) {
+        // Rising edges 0..6: drive the 7 keypad bits (0x40 down to 0x01) so the panel
+        // samples them cleanly on the following physical falling edges 1..7.
+        if (allow_write && this->writing_active_) {
+          uint8_t bit_mask = static_cast<uint8_t>(1U << ((MICRON_COMMAND_FRAME_SIZE - 2) - this->cycle_));
+          bool out_bit = (this->active_command_ & bit_mask) != 0;
+          pin_data_out->digital_write(out_bit);
+        } else {
+          pin_data_out->digital_write(false);
+        }
+      } else if (this->cycle_ == (MICRON_COMMAND_FRAME_SIZE - 1)) {
+        // Rising edge 7: release data_out before panel starts driving status on falling edge 8
+        pin_data_out->digital_write(false);
+        if (this->writing_active_) {
+          this->writing_active_ = false;
+          if (this->command_repeat > 0) {
+            this->command_repeat--;
+          }
+        }
+      } else if (this->cycle_ < MICRON_FRAME_SIZE_16ZONE) {
+        // Rising edges 8..23 (8-zone) or 8..39 (16-zone): sample panel status bit
+        uint8_t idx = this->cycle_ / 8;
         this->buffer_[idx] = static_cast<uint8_t>((this->buffer_[idx] << 1) | (data ? 1 : 0));
       }
 
-      if (this->read_bits_ < 255) {
-        this->read_bits_++;
+      if (this->cycle_ < 255) {
+        this->cycle_++;
       }
 
-      if (frame_size > 0 && this->read_bits_ == frame_size) {
+      if (frame_size > 0 && this->cycle_ == frame_size) {
         this->packet.command = this->buffer_[MICRON_BYTE_COMMAND];
         if (frame_size == MICRON_FRAME_SIZE_8ZONE) {
           this->packet.status =
@@ -128,11 +145,11 @@ namespace esphome
       this->pin_data_out_ = pin_data_out->to_isr();
 
       // Single interrupt pin handling both clock edges:
-      // On the physical wire, clock idles HIGH; each cycle starts with a falling edge
-      // (write user command during first 8 cycles) and ends with a rising edge (read bus data).
+      // Physical clock idles HIGH; each cycle starts with a falling edge and ends with a rising edge.
       // With clock_pin configured as inverted: true, pin_clock_.digital_read() is:
-      //   false when idle / after physical rising edge  -> READ data
-      //   true  after physical falling edge             -> WRITE user data (cycles 0..7)
+      //   true  after physical falling edge -> READ keypad command bits (cycles 0..7)
+      //   false after physical rising edge  -> WRITE 7-bit user command (cycles 0..6),
+      //                                        release on cycle 7, READ panel status (cycles >= 8)
       pin_clock->attach_interrupt(MicronStore::interrupt, this, gpio::INTERRUPT_ANY_EDGE);
     }
 
@@ -229,17 +246,22 @@ namespace esphome
       }
 
       if (clock_active) {
-        // Physical falling edge (logical rising with inverted: true): WRITE user command bit (cycles 0..7)
-        if (arg->alarm_board_type != MICRON_TYPE_UNKNOWN) {
-          arg->processor_.write_bit(&arg->pin_data_out_);
-        } else {
-          arg->pin_data_out_.digital_write(false);
+        // Physical falling edge (logical HIGH with inverted: true):
+        // Sample keypad command bits during cycles 0..7 (stable across preceding HIGH phase)
+        bool data_bit = arg->pin_data_.digital_read();
+        if (arg->processor_.on_falling_edge(data_bit, &arg->pin_data_out_)) {
+          arg->bits_received++;
         }
       } else {
-        // Physical rising edge (logical falling with inverted: true): READ bus data bit
+        // Physical rising edge (logical LOW with inverted: true):
+        // Write 7-bit user command on cycles 0..6, release on cycle 7, read panel status on cycles >= 8
         bool data_bit = arg->pin_data_.digital_read();
-        arg->bits_received++;
-        if (arg->processor_.read_bit(data_bit, arg->frame_size)) {
+        uint8_t cur_cycle = arg->processor_.bit_count();
+        if (cur_cycle >= MICRON_COMMAND_FRAME_SIZE) {
+          arg->bits_received++;
+        }
+        bool allow_write = (arg->alarm_board_type != MICRON_TYPE_UNKNOWN);
+        if (arg->processor_.on_rising_edge(data_bit, arg->frame_size, &arg->pin_data_out_, allow_write)) {
           arg->last_packet_ms = millis();
           arg->packets_received++;
           if (arg->packet_interference_edges_ > 0) {
