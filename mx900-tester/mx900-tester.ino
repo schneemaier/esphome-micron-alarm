@@ -205,10 +205,10 @@ label.fld{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(
       </div>
     </div>
     <div class="tabs" id="sfTabs" style="display:none">
-      <button id="sft0" onclick="selSf(0)">SF0: 10 (0x80)</button>
-      <button id="sft1" onclick="selSf(1)">SF1: 01 (0x40)</button>
-      <button id="sft2" onclick="selSf(2)">SF2: 11 (0xC0)</button>
-      <button id="sft3" onclick="selSf(3)">SF3: 00 (0x00)</button>
+      <button id="sft0" onclick="selSf(0)">SF0: Part B (10 / 0x80)</button>
+      <button id="sft1" onclick="selSf(1)">SF1: Part C (01 / 0x40)</button>
+      <button id="sft2" onclick="selSf(2)">SF2: Part D (11 / 0xC0)</button>
+      <button id="sft3" onclick="selSf(3)">SF3: Part A (00 / 0x00)</button>
     </div>
   </div>
 

@@ -7,7 +7,7 @@ ESPHome custom component for interfacing **Micron** alarm panels (**SCORPION / L
 | Panel Family | Frame Format | Status |
 |---|---|---|
 | **8-Zone** (`Micron SCORPION Z8020C` / Z4120C / Z6020C) | 24-bit (1 cmd + 2 status bytes, ~32 ms/frame) | **Verified working** — auto-detection, Zones 1–8, partitions A/B, 3-state (`OFF` / `ON` / `BLINKING` @ 2 Hz) indicators, bidirectional keypad reading & command sending |
-| **16-Zone** (`Micron SCORPION Z16040C`) | 40-bit (1 cmd + 4 status bytes, ~25 ms/frame, 4 subframes) | **Work in progress** — 40-bit bus capture & auto-detection verified; full 4-subframe status/icon decoding pending live 16-zone / MX-900 bench verification |
+| **16-Zone** (`Micron SCORPION Z16040C`) | 40-bit (1 cmd + 4 status bytes, ~25 ms/frame, 4 partition subframes) | **Partially verified & implemented** — 40-bit auto-detection, 4-partition subframe aggregation (`00`=A, `10`=B, `01`=C, `11`=D), Zones 1–16, AC/Power (`m`), and System Fault (`battery`) implemented; Partition A–D arm/alarm & beep bits pending MX-900 bench verification |
 
 - Tested with **ESPHome 2026.12+** (Arduino framework on ESP8266).
 - Uses a **single interrupt pin (`clock_pin` with `INTERRUPT_ANY_EDGE`)** — no second clock pin is required.
@@ -43,7 +43,7 @@ Physical `CLOCK` idles **HIGH (~12–13.8 V)** and `DATA` is open-collector **ac
 2. **Panel → Keypad (cycles 8–23 for 8-zone, 8–39 for 16-zone):**
    - Panel updates status bits on **physical falling edges**; keypad and ESPHome sample them on **physical rising edges**.
    - **8-Zone (`Z8020C`) 3-state decoding:** Every state repeats twice consecutively; blinking indicators toggle 2 frames ON / 2 frames OFF. The component applies a 3-frame majority noise filter and drives blinking `binary_sensor` entities synchronously at **2 Hz** (`250 ms` ON / `250 ms` OFF).
-   - **16-Zone (`Z16040C`) protocol findings so far:** 40-bit frames with ~4.46 ms inter-frame gap; `byte[2] & 0xC0` rotates through 4 subframes (`10 → 01 → 11 → 00`); Zones 1–16 are packed MSB-first in `byte[3..4]`; `byte[2] & 0x20` = AC/Power icon; `byte[2] & 0x08` = System Fault `!` / Data Entry Mode. Remaining `byte[1]`/`byte[2]` bits are being mapped via [`mx900-tester/`](mx900-tester/).
+   - **16-Zone (`Z16040C`) 4-partition subframes:** 40-bit frames with ~4.46 ms inter-frame gap; `byte[2] & 0xC0` selects the partition subframe (`00` = Partition A, `10` = Partition B, `01` = Partition C, `11` = Partition D), cycling `B → C → D → A` every ~100 ms. Zones 1–16 are packed MSB-first in `byte[3..4]` per partition and aggregated across all 4 subframes. `byte[2] & 0x20` = AC/Power (`m`), `byte[2] & 0x08` = System Fault `!` / Data Entry Mode (`battery`). Remaining `byte[1]`/`byte[2]` bits are being mapped via [`mx900-tester/`](mx900-tester/).
 
 ---
 

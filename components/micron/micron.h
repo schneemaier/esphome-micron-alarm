@@ -74,23 +74,29 @@ namespace esphome
     static const uint32_t MICRON_ZONE_B_MASK = 0x00004000UL;
     static const uint32_t MICRON_KEY_BEEP_1_MASK = 0x00008000UL;
 
-    // Upper 16 bits for 16-zone version (DATA_3 << 24 | DATA_4 << 16)
-    static const uint32_t MICRON_ZONE_9_MASK = 0x00010000UL;
-    static const uint32_t MICRON_ZONE_10_MASK = 0x00020000UL;
-    static const uint32_t MICRON_ZONE_11_MASK = 0x00040000UL;
-    static const uint32_t MICRON_ZONE_12_MASK = 0x00080000UL;
-    static const uint32_t MICRON_ZONE_13_MASK = 0x00100000UL;
-    static const uint32_t MICRON_ZONE_14_MASK = 0x00200000UL;
-    static const uint32_t MICRON_ZONE_C_MASK = 0x00400000UL;
-    static const uint32_t MICRON_KEY_BEEP_4_MASK = 0x00800000UL;
-    static const uint32_t MICRON_ZONE_15_MASK = 0x01000000UL;
-    static const uint32_t MICRON_ZONE_16_MASK = 0x02000000UL;
-    static const uint32_t MICRON_NIGHT_ARMED2_MASK = 0x04000000UL;
-    static const uint32_t MICRON_08002_MASK = 0x08000000UL;
-    static const uint32_t MICRON_BATTERY2_MASK = 0x10000000UL;
-    static const uint32_t MICRON_M2_MASK = 0x20000000UL;
-    static const uint32_t MICRON_ZONE_D_MASK = 0x40000000UL;
-    static const uint32_t MICRON_KEY_BEEP_5_MASK = 0x80000000UL;
+    // 16-zone Z16040C verified masks (wire order: byte[1]<<24 | byte[2]<<16 | byte[3]<<8 | byte[4])
+    // byte[2] & 0xC0 encodes the 4-partition subframe (00=Part A, 10=Part B, 01=Part C, 11=Part D)
+    static const uint32_t MICRON16_SUBFRAME_MASK = 0x00C00000UL;
+    static const uint32_t MICRON16_MAINS_MASK    = 0x00200000UL; // AC / Power icon (OFF in Prog Address Mode)
+    static const uint32_t MICRON16_FAULT_MASK    = 0x00080000UL; // System Fault '!' / Prog Data Entry Mode
+
+    // Zones 1..16 (verified MSB-first in byte[3] and byte[4], aggregated across all 4 partition subframes)
+    static const uint32_t MICRON16_ZONE_1_MASK   = 0x00008000UL;
+    static const uint32_t MICRON16_ZONE_2_MASK   = 0x00004000UL;
+    static const uint32_t MICRON16_ZONE_3_MASK   = 0x00002000UL;
+    static const uint32_t MICRON16_ZONE_4_MASK   = 0x00001000UL;
+    static const uint32_t MICRON16_ZONE_5_MASK   = 0x00000800UL;
+    static const uint32_t MICRON16_ZONE_6_MASK   = 0x00000400UL;
+    static const uint32_t MICRON16_ZONE_7_MASK   = 0x00000200UL;
+    static const uint32_t MICRON16_ZONE_8_MASK   = 0x00000100UL;
+    static const uint32_t MICRON16_ZONE_9_MASK   = 0x00000080UL;
+    static const uint32_t MICRON16_ZONE_10_MASK  = 0x00000040UL;
+    static const uint32_t MICRON16_ZONE_11_MASK  = 0x00000020UL;
+    static const uint32_t MICRON16_ZONE_12_MASK  = 0x00000010UL;
+    static const uint32_t MICRON16_ZONE_13_MASK  = 0x00000008UL;
+    static const uint32_t MICRON16_ZONE_14_MASK  = 0x00000004UL;
+    static const uint32_t MICRON16_ZONE_15_MASK  = 0x00000002UL;
+    static const uint32_t MICRON16_ZONE_16_MASK  = 0x00000001UL;
 
     static const uint32_t MICRON_MAX_COMMAND_DELAY_MS = 240;
 
@@ -129,9 +135,9 @@ namespace esphome
     struct MicronStore {
     public:
       volatile uint8_t command = 0;
-      // Solid-ON status bits (for 8-zone) or raw status (for 16-zone)
+      // Solid-ON status bits (8-zone: 16-bit; 16-zone: aggregated 4-partition wire-order 32-bit without 0xC0 SF bits)
       volatile uint32_t status = 0;
-      // Bits currently blinking (2 frames ON / 2 frames OFF) on 8-zone
+      // Bits currently blinking (8-zone: 2 frames ON/OFF; 16-zone: blinking across 4-partition cycles)
       volatile uint32_t blinking_status = 0;
 
       volatile uint32_t interrupts = 0;
@@ -169,13 +175,18 @@ namespace esphome
       uint32_t last_edge_us_ = 0;
       uint32_t packet_interference_edges_ = 0;
 
-      // 3-frame majority filter + 6-frame blink detector for 8-zone 3-state decoding
+      // 3-frame majority filter + 6-frame blink detector (8-zone) / 6-cycle blink detector (16-zone)
       uint32_t raw_status_hist_[3]{0, 0, 0};
       uint8_t raw_status_count_ = 0;
       uint32_t filt_status_hist_[6]{0, 0, 0, 0, 0, 0};
       uint8_t filt_status_count_ = 0;
       uint8_t pending_command_ = 0;
       bool has_pending_command_ = false;
+
+      // 16-zone 4-partition subframe aggregation (0=Part A, 1=Part B, 2=Part C, 3=Part D)
+      uint32_t sf16_zones_[4]{0, 0, 0, 0};
+      uint32_t sf16_hdr_[4]{0, 0, 0, 0};
+      uint8_t sf16_seen_mask_ = 0;
 
       bool initialized_ = false;
       bool synced_ = false;
