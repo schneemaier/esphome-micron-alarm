@@ -79,6 +79,7 @@ namespace esphome
     static const uint32_t MICRON16_SUBFRAME_MASK = 0x00C00000UL;
     static const uint32_t MICRON16_MAINS_MASK    = 0x00200000UL; // AC / Power icon (OFF in Prog Address Mode)
     static const uint32_t MICRON16_FAULT_MASK    = 0x00080000UL; // System Fault '!' / Prog Data Entry Mode
+    static const uint32_t MICRON16_ARMED_MASK    = 0x00040000UL; // Per-partition Armed flag (inside each A/B/C/D subframe)
 
     // Zones 1..16 (verified MSB-first in byte[3] and byte[4], aggregated across all 4 partition subframes)
     static const uint32_t MICRON16_ZONE_1_MASK   = 0x00008000UL;
@@ -139,6 +140,11 @@ namespace esphome
       volatile uint32_t status = 0;
       // Bits currently blinking (8-zone: 2 frames ON/OFF; 16-zone: blinking across 4-partition cycles)
       volatile uint32_t blinking_status = 0;
+      // 16-zone per-partition armed/blinking masks (bit 0=Part A, 1=Part B, 2=Part C, 3=Part D)
+      volatile uint8_t part16_armed = 0;
+      volatile uint8_t part16_blinking = 0;
+      // 16-zone latest complete per-partition subframes (idx 0=A, 1=B, 2=C, 3=D, 0xC0 SF tag stripped)
+      volatile uint32_t sf16_status[4]{0, 0, 0, 0};
 
       volatile uint32_t interrupts = 0;
       volatile uint32_t glitches = 0;
@@ -179,6 +185,7 @@ namespace esphome
       uint32_t raw_status_hist_[3]{0, 0, 0};
       uint8_t raw_status_count_ = 0;
       uint32_t filt_status_hist_[6]{0, 0, 0, 0, 0, 0};
+      uint8_t filt_part16_hist_[6]{0, 0, 0, 0, 0, 0};
       uint8_t filt_status_count_ = 0;
       uint8_t pending_command_ = 0;
       bool has_pending_command_ = false;
@@ -306,6 +313,9 @@ namespace esphome
       bool board_identified_logged_ = false;
       bool has_published_state_ = false;
       uint32_t last_published_status_ = 0;
+      uint8_t last_published_parts_ = 0;
+      bool has_published_sf16_ = false;
+      uint32_t last_published_sf16_[4]{0, 0, 0, 0};
       bool last_published_connected_ = false;
       std::queue<uint8_t> command_queue_;
     };

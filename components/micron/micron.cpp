@@ -285,6 +285,7 @@ namespace esphome
       }
 
       uint32_t filtered = 0;
+      uint8_t filtered_parts = 0;
 
       if (this->alarm_board_type == MICRON_TYPE_8ZONE) {
         // 3-frame bitwise majority filter: removes single-frame glitches while preserving
@@ -320,12 +321,22 @@ namespace esphome
         }
         this->sf16_seen_mask_ = 0;
 
-        uint32_t all_zones = this->sf16_zones_[0] | this->sf16_zones_[1] | this->sf16_zones_[2] | this->sf16_zones_[3];
-        uint32_t all_hdr = this->sf16_hdr_[0] | this->sf16_hdr_[1] | this->sf16_hdr_[2] | this->sf16_hdr_[3];
+        uint32_t all_zones = 0;
+        uint32_t all_hdr = 0;
+        for (uint8_t i = 0; i < 4; i++) {
+          this->sf16_status[i] = this->sf16_hdr_[i] | this->sf16_zones_[i];
+          all_zones |= this->sf16_zones_[i];
+          all_hdr |= this->sf16_hdr_[i];
+          if ((this->sf16_hdr_[i] & MICRON16_ARMED_MASK) != 0) {
+            filtered_parts |= static_cast<uint8_t>(1U << i);
+          }
+        }
         filtered = all_hdr | all_zones;
       } else {
         this->status = packet.status;
         this->blinking_status = 0;
+        this->part16_armed = 0;
+        this->part16_blinking = 0;
         return;
       }
 
@@ -333,12 +344,16 @@ namespace esphome
       // to classify each bit as OFF, solid ON, or BLINKING.
       for (uint8_t i = 0; i < 5; i++) {
         this->filt_status_hist_[i] = this->filt_status_hist_[i + 1];
+        this->filt_part16_hist_[i] = this->filt_part16_hist_[i + 1];
       }
       this->filt_status_hist_[5] = filtered;
+      this->filt_part16_hist_[5] = filtered_parts;
       if (this->filt_status_count_ < 6) {
         this->filt_status_count_++;
         this->status = filtered;
         this->blinking_status = 0;
+        this->part16_armed = filtered_parts;
+        this->part16_blinking = 0;
         return;
       }
 
@@ -355,8 +370,23 @@ namespace esphome
       uint32_t blinking = any_rise & any_fall;
       uint32_t solid_on = h5 & ~blinking;
 
+      uint8_t p0 = this->filt_part16_hist_[0];
+      uint8_t p1 = this->filt_part16_hist_[1];
+      uint8_t p2 = this->filt_part16_hist_[2];
+      uint8_t p3 = this->filt_part16_hist_[3];
+      uint8_t p4 = this->filt_part16_hist_[4];
+      uint8_t p5 = this->filt_part16_hist_[5];
+
+      uint8_t p_rise = static_cast<uint8_t>((~p0 & p1) | (~p1 & p2) | (~p2 & p3) | (~p3 & p4) | (~p4 & p5));
+      uint8_t p_fall = static_cast<uint8_t>((p0 & ~p1) | (p1 & ~p2) | (p2 & ~p3) | (p3 & ~p4) | (p4 & ~p5));
+
+      uint8_t p_blinking = static_cast<uint8_t>(p_rise & p_fall);
+      uint8_t p_solid = static_cast<uint8_t>(p5 & ~p_blinking);
+
       this->status = solid_on;
       this->blinking_status = blinking;
+      this->part16_armed = p_solid;
+      this->part16_blinking = p_blinking;
     }
 
     uint8_t MicronComponent::last_command() {
@@ -427,6 +457,9 @@ namespace esphome
       uint8_t command;
       uint32_t raw_status;
       uint32_t raw_blinking;
+      uint8_t raw_part_armed;
+      uint8_t raw_part_blinking;
+      uint32_t raw_sf16[4];
       uint32_t last_packet_ms;
       {
         InterruptLock lock;
@@ -435,6 +468,11 @@ namespace esphome
         command = this->store_.command;
         raw_status = this->store_.status;
         raw_blinking = this->store_.blinking_status;
+        raw_part_armed = this->store_.part16_armed;
+        raw_part_blinking = this->store_.part16_blinking;
+        for (uint8_t i = 0; i < 4; i++) {
+          raw_sf16[i] = this->store_.sf16_status[i];
+        }
         last_packet_ms = this->store_.last_packet_ms;
       }
 
@@ -459,9 +497,11 @@ namespace esphome
       bool is_connected = (now_ms - last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS;
       bool blink_on = ((now_ms / MICRON_BLINK_HALF_PERIOD_MS) & 1U) != 0;
       uint32_t status = is_connected ? (raw_status | (blink_on ? raw_blinking : 0U)) : 0U;
+      uint8_t parts = is_connected ? static_cast<uint8_t>(raw_part_armed | (blink_on ? raw_part_blinking : 0U)) : 0U;
 
-      if (!this->has_published_state_ || status != this->last_published_status_) {
+      if (!this->has_published_state_ || status != this->last_published_status_ || parts != this->last_published_parts_) {
         this->last_published_status_ = status;
+        this->last_published_parts_ = parts;
 
         if (board_type == MICRON_TYPE_16ZONE) {
           // Verified Z16040C 16-zone mapping (4-partition aggregated wire order)
@@ -471,11 +511,12 @@ namespace esphome
           if (this->battery_binary_sensor_) {
             this->battery_binary_sensor_->publish_state((status & MICRON16_FAULT_MASK) == MICRON16_FAULT_MASK);
           }
-          // Partition A-D, Night, and Beep bits on Z16040C are pending MX-900 bench verification
-          if (this->zonea_binary_sensor_) this->zonea_binary_sensor_->publish_state(false);
-          if (this->zoneb_binary_sensor_) this->zoneb_binary_sensor_->publish_state(false);
-          if (this->zonec_binary_sensor_) this->zonec_binary_sensor_->publish_state(false);
-          if (this->zoned_binary_sensor_) this->zoned_binary_sensor_->publish_state(false);
+          // Per-partition armed flags extracted from byte[2] & 0x04 inside each A/B/C/D subframe
+          if (this->zonea_binary_sensor_) this->zonea_binary_sensor_->publish_state((parts & 0x01U) != 0);
+          if (this->zoneb_binary_sensor_) this->zoneb_binary_sensor_->publish_state((parts & 0x02U) != 0);
+          if (this->zonec_binary_sensor_) this->zonec_binary_sensor_->publish_state((parts & 0x04U) != 0);
+          if (this->zoned_binary_sensor_) this->zoned_binary_sensor_->publish_state((parts & 0x08U) != 0);
+          // Night and Beep bits on Z16040C are pending MX-900 bench verification
           if (this->beep1_binary_sensor_) this->beep1_binary_sensor_->publish_state(false);
           if (this->beep3_binary_sensor_) this->beep3_binary_sensor_->publish_state(false);
           if (this->night_binary_sensor_) this->night_binary_sensor_->publish_state(false);
@@ -560,14 +601,31 @@ namespace esphome
         snprintf(buf, sizeof(buf), "0x%02x", command);
         this->keypad_text_sensor_->publish_state(buf);
       }
-      if (this->status_text_sensor_ && this->status_dedupe_.next(status)) {
-        char buf[12];
+      if (this->status_text_sensor_) {
         if (board_type == MICRON_TYPE_16ZONE) {
-          snprintf(buf, sizeof(buf), "0x%08" PRIx32, status);
-        } else {
+          uint32_t cur_sf16[4];
+          bool changed = !this->has_published_sf16_;
+          for (uint8_t i = 0; i < 4; i++) {
+            cur_sf16[i] = is_connected ? raw_sf16[i] : 0U;
+            if (cur_sf16[i] != this->last_published_sf16_[i]) {
+              changed = true;
+            }
+          }
+          if (changed) {
+            this->has_published_sf16_ = true;
+            for (uint8_t i = 0; i < 4; i++) {
+              this->last_published_sf16_[i] = cur_sf16[i];
+            }
+            char buf[48];
+            snprintf(buf, sizeof(buf), "A:%08" PRIx32 " B:%08" PRIx32 " C:%08" PRIx32 " D:%08" PRIx32,
+                     cur_sf16[0], cur_sf16[1], cur_sf16[2], cur_sf16[3]);
+            this->status_text_sensor_->publish_state(buf);
+          }
+        } else if (this->status_dedupe_.next(status)) {
+          char buf[12];
           snprintf(buf, sizeof(buf), "0x%04" PRIx32, status);
+          this->status_text_sensor_->publish_state(buf);
         }
-        this->status_text_sensor_->publish_state(buf);
       }
 
       if (!this->command_queue_.empty() && (now_ms - this->last_command_ms_) >= MICRON_MAX_COMMAND_DELAY_MS) {
@@ -587,6 +645,9 @@ namespace esphome
       uint8_t command;
       uint32_t status;
       uint32_t blinking;
+      uint8_t part_armed;
+      uint8_t part_blinking;
+      uint32_t sf16[4];
       uint32_t interrupts;
       uint32_t glitches;
       uint32_t bits_received;
@@ -607,6 +668,11 @@ namespace esphome
         command = this->store_.command;
         status = this->store_.status;
         blinking = this->store_.blinking_status;
+        part_armed = this->store_.part16_armed;
+        part_blinking = this->store_.part16_blinking;
+        for (uint8_t i = 0; i < 4; i++) {
+          sf16[i] = this->store_.sf16_status[i];
+        }
         interrupts = this->store_.interrupts;
         glitches = this->store_.glitches;
         bits_received = this->store_.bits_received;
@@ -631,6 +697,10 @@ namespace esphome
       }
 
       ESP_LOGD(TAG, "Command: 0x%02x, Status: 0x%08" PRIx32 ", Blinking: 0x%08" PRIx32, command, status, blinking);
+      if (board_type == MICRON_TYPE_16ZONE) {
+        ESP_LOGD(TAG, "Subframes: A:%08" PRIx32 " B:%08" PRIx32 " C:%08" PRIx32 " D:%08" PRIx32 ", PartArmed: 0x%x, PartBlink: 0x%x",
+          sf16[0], sf16[1], sf16[2], sf16[3], part_armed, part_blinking);
+      }
       ESP_LOGD(TAG, "Interrupts: %" PRIu32 ", Glitches: %" PRIu32 ", Bits: %" PRIu32 ", Packets: %" PRIu32 ", Interference: %" PRIu32 ", Commands Sent: %" PRIu32,
         interrupts,
         glitches,
