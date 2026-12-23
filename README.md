@@ -12,6 +12,7 @@ ESPHome custom component for interfacing **Micron** alarm panels (**SCORPION / L
 - Tested with **ESPHome 2026.12+** (Arduino framework on ESP8266).
 - Uses a **single interrupt pin (`clock_pin` with `INTERRUPT_ANY_EDGE`)** — no second clock pin is required.
 - Includes a standalone ESP8266 **MX-900 Panel Emulator & Protocol Tester** in [`mx900-tester/`](mx900-tester/) for bench testing a disconnected MX-900 keypad in both 24-bit and 40-bit modes.
+- Includes a standalone ESP8266 **8-Zone (Z8020C) Settings Programmer** in [`micron-8z-programmer/`](micron-8z-programmer/) to read/export all 178 panel settings to CSV, write factory defaults, or program settings from an uploaded CSV over the keypad bus.
 
 ---
 
