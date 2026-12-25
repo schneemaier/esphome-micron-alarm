@@ -103,10 +103,11 @@ micron:
     name: "Alarm System Fault"
   night:
     name: "Alarm Night Armed"
-  beep1:
-    name: "Alarm Beep 1"
-  beep3:
-    name: "Alarm Beep 3"
+  beepA:
+    name: "Alarm Beep A"
+  beepB:
+    name: "Alarm Beep B"
+  # beepC / beepD available for 16-zone panels (legacy beep1 / beep3 also supported)
   zone1:
     name: "Alarm Presence Zone 1"
   zone2:

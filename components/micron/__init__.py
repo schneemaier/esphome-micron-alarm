@@ -52,6 +52,10 @@ CONF_ZONE_C = "zoneC"
 CONF_ZONE_D = "zoneD"
 CONF_BEEP_1 = "beep1"
 CONF_BEEP_3 = "beep3"
+CONF_BEEP_A = "beepA"
+CONF_BEEP_B = "beepB"
+CONF_BEEP_C = "beepC"
+CONF_BEEP_D = "beepD"
 
 CONF_ZONE_1 = "zone1"
 CONF_ZONE_2 = "zone2"
@@ -122,6 +126,22 @@ CONFIG_SCHEMA = cv.All(
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
             cv.Optional(CONF_BEEP_3): binary_sensor.binary_sensor_schema(
+                device_class = DEVICE_CLASS_SOUND,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_BEEP_A): binary_sensor.binary_sensor_schema(
+                device_class = DEVICE_CLASS_SOUND,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_BEEP_B): binary_sensor.binary_sensor_schema(
+                device_class = DEVICE_CLASS_SOUND,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_BEEP_C): binary_sensor.binary_sensor_schema(
+                device_class = DEVICE_CLASS_SOUND,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_BEEP_D): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_SOUND,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
@@ -277,6 +297,22 @@ async def to_code(config):
     if CONF_BEEP_3 in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_3])
         cg.add(var.set_beep3_binary_sensor(sens))
+
+    if CONF_BEEP_A in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_A])
+        cg.add(var.set_beepa_binary_sensor(sens))
+
+    if CONF_BEEP_B in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_B])
+        cg.add(var.set_beepb_binary_sensor(sens))
+
+    if CONF_BEEP_C in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_C])
+        cg.add(var.set_beepc_binary_sensor(sens))
+
+    if CONF_BEEP_D in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_BEEP_D])
+        cg.add(var.set_beepd_binary_sensor(sens))
 
     if CONF_ZONE_1 in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_ZONE_1])

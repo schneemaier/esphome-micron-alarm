@@ -238,6 +238,10 @@ namespace esphome
 
       void set_beep1_binary_sensor(binary_sensor::BinarySensor *beep1_binary_sensor) { beep1_binary_sensor_ = beep1_binary_sensor; }
       void set_beep3_binary_sensor(binary_sensor::BinarySensor *beep3_binary_sensor) { beep3_binary_sensor_ = beep3_binary_sensor; }
+      void set_beepa_binary_sensor(binary_sensor::BinarySensor *beepa_binary_sensor) { beepa_binary_sensor_ = beepa_binary_sensor; }
+      void set_beepb_binary_sensor(binary_sensor::BinarySensor *beepb_binary_sensor) { beepb_binary_sensor_ = beepb_binary_sensor; }
+      void set_beepc_binary_sensor(binary_sensor::BinarySensor *beepc_binary_sensor) { beepc_binary_sensor_ = beepc_binary_sensor; }
+      void set_beepd_binary_sensor(binary_sensor::BinarySensor *beepd_binary_sensor) { beepd_binary_sensor_ = beepd_binary_sensor; }
 
       void set_zone1_binary_sensor(binary_sensor::BinarySensor *zone1_binary_sensor) { zone1_binary_sensor_ = zone1_binary_sensor; }
       void set_zone2_binary_sensor(binary_sensor::BinarySensor *zone2_binary_sensor) { zone2_binary_sensor_ = zone2_binary_sensor; }
@@ -298,6 +302,10 @@ namespace esphome
 
       binary_sensor::BinarySensor *beep1_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *beep3_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *beepa_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *beepb_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *beepc_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *beepd_binary_sensor_{nullptr};
 
       binary_sensor::BinarySensor *zone1_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *zone2_binary_sensor_{nullptr};

@@ -525,9 +525,13 @@ namespace esphome
           if (this->zoneb_binary_sensor_) this->zoneb_binary_sensor_->publish_state((parts & 0x02U) != 0);
           if (this->zonec_binary_sensor_) this->zonec_binary_sensor_->publish_state((parts & 0x04U) != 0);
           if (this->zoned_binary_sensor_) this->zoned_binary_sensor_->publish_state((parts & 0x08U) != 0);
-          // b24..b27 = Keypad beeper tones; b16 = Moon icon (Night Armed)
+          // b24..b27 = Per-partition keypad beepers (A..D); b16 = Moon icon (Night Armed)
           if (this->beep1_binary_sensor_) this->beep1_binary_sensor_->publish_state((status & MICRON16_BEEP_MASK) != 0);
           if (this->beep3_binary_sensor_) this->beep3_binary_sensor_->publish_state((status & MICRON16_BEEP_HIGH_MASK) != 0);
+          if (this->beepa_binary_sensor_) this->beepa_binary_sensor_->publish_state((status & MICRON16_BEEP_A_MASK) != 0);
+          if (this->beepb_binary_sensor_) this->beepb_binary_sensor_->publish_state((status & MICRON16_BEEP_B_MASK) != 0);
+          if (this->beepc_binary_sensor_) this->beepc_binary_sensor_->publish_state((status & MICRON16_BEEP_C_MASK) != 0);
+          if (this->beepd_binary_sensor_) this->beepd_binary_sensor_->publish_state((status & MICRON16_BEEP_D_MASK) != 0);
           if (this->night_binary_sensor_) this->night_binary_sensor_->publish_state((status & MICRON16_NIGHT_MASK) != 0);
           if (this->test2_binary_sensor_) this->test2_binary_sensor_->publish_state((status & 0x00020000UL) != 0);
 
@@ -580,6 +584,14 @@ namespace esphome
           if (this->beep3_binary_sensor_) {
             this->beep3_binary_sensor_->publish_state((status & MICRON_KEY_BEEP_3_MASK) == MICRON_KEY_BEEP_3_MASK);
           }
+          if (this->beepa_binary_sensor_) {
+            this->beepa_binary_sensor_->publish_state((status & MICRON_BEEP_A_MASK) == MICRON_BEEP_A_MASK);
+          }
+          if (this->beepb_binary_sensor_) {
+            this->beepb_binary_sensor_->publish_state((status & MICRON_BEEP_B_MASK) == MICRON_BEEP_B_MASK);
+          }
+          if (this->beepc_binary_sensor_) this->beepc_binary_sensor_->publish_state(false);
+          if (this->beepd_binary_sensor_) this->beepd_binary_sensor_->publish_state(false);
 
           if (this->zone1_binary_sensor_)  this->zone1_binary_sensor_->publish_state((status & MICRON_ZONE_1_MASK) == MICRON_ZONE_1_MASK);
           if (this->zone2_binary_sensor_)  this->zone2_binary_sensor_->publish_state((status & MICRON_ZONE_2_MASK) == MICRON_ZONE_2_MASK);

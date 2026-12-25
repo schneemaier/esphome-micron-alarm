@@ -68,25 +68,33 @@ micron:
   connected:
     name: "Alarm Connected"
   zoneA:
-    name: "Alarm Zone A Indicator"
+    name: "Alarm Partition A Armed"
   zoneB:
-    name: "Alarm Zone B Indicator"
+    name: "Alarm Partition B Armed"
+  # Uncomment zoneC / zoneD for 16-zone panels:
   # zoneC:
-  #   name: "Alarm Zone C Indicator"
+  #   name: "Alarm Partition C Armed"
   # zoneD:
-  #   name: "Alarm Zone D Indicator"
+  #   name: "Alarm Partition D Armed"
   m:
-    name: "Alarm M Indicator"
+    name: "Alarm AC Mains"
   battery:
     name: "Alarm On Battery"
   alarm:
     name: "Alarm Triggered"
   fault:
     name: "Alarm System Fault"
-  beep1:
-    name: "Alarm Beep 1"
-  beep3:
-    name: "Alarm Beep 3"
+  night:
+    name: "Alarm Night Armed"
+  beepA:
+    name: "Alarm Beep A"
+  beepB:
+    name: "Alarm Beep B"
+  # Uncomment beepC / beepD for 16-zone panels (legacy beep1 / beep3 also remain supported):
+  # beepC:
+  #   name: "Alarm Beep C"
+  # beepD:
+  #   name: "Alarm Beep D"
   zone1:
     name: "Alarm Presence Zone 1"
   zone2:
@@ -120,10 +128,9 @@ micron:
   #   name: "Alarm Presence Zone 15"
   # zone16:
   #   name: "Alarm Presence Zone 16"
-  night:
-    name: "Alarm Night Armed"
-  test2:
-    name: "Alarm test 2"
+  # Optional diagnostic bit (8-zone 0x0800 / 16-zone b17):
+  # test2:
+  #   name: "Alarm Test 2"
   siren:
     name: "Siren Status"
   keypad:
