@@ -11,6 +11,7 @@ Standalone **Arduino ESP8266** firmware (no ESPHome, no third-party libraries, f
   - **Write Only CSV Rows:** updates only the addresses listed in the uploaded CSV.
 - **Safety Protections:**
   - **Preserve Installer Code (`Loc 160`)** enabled by default during writes/resets so you don't accidentally overwrite your admin code.
+  - **Disable Phone Dialer (`Loc 361`)** enabled by default on factory defaults / omitted CSV rows — erases Call Attempts (`Loc 361`, manual default `8`) so the dialer relay does not click repeatedly after an alarm or disarm when no phone line is connected.
   - **Emergency Programming Lockout Guard (`Loc 410` LED 3)** prevents clearing the `1+3` power-up recovery flag unless explicitly enabled in Advanced settings.
   - **STOP / Exit Prog (`* * *`)** button aborts any active job and exits programming mode cleanly back to standby.
 - **Diagnostics & Calibration:** Live Zone 1–8 / S1 / AC / S2 / BAT LED monitor, **Single-Address Probe Read/Write**, live physical keypad sniffer, and editable hex scan codes for two-key combos (`1+3` Erase and `*+1`..`*+5` Hex `B`–`F`).

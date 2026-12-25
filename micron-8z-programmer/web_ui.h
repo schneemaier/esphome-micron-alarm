@@ -141,7 +141,10 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
         <button id="btnDefBuiltin" class="warn needpw" onclick="writeDefaults(false)">Write Built-in Factory Defaults</button>
         <a class="btn sm" href="/defaults.csv" download="micron_8zone_defaults.csv">Download Default CSV</a>
       </div>
-      <div class="note">Resets every Z8020C setting to the manual's factory defaults (skips Loc 160 while Preserve Installer Code is checked; protects Loc 410 LED 3 emergency programming).</div>
+      <div style="margin-top:8px">
+        <label class="chk"><input type="checkbox" id="cNoDial" checked onchange="saveCfg()"> Disable phone dialer (erase Loc 361 on defaults)</label>
+      </div>
+      <div class="note">Resets every Z8020C setting to the manual's factory defaults (skips Loc 160 while Preserve Installer Code is checked; protects Loc 410 LED 3; erasing Loc 361 stops dialer relay clicks when no phone line is used).</div>
     </div>
 
     <!-- Upload CSV & Write -->
@@ -313,7 +316,7 @@ async function saveCfg(){
     gap:$('cfgGap').value, settle:$('cfgSettle').value,
     vprog:$('cVprog').checked?'1':'0', vwr:$('cVwr').checked?'1':'0',
     keep160:$('cKeep160').checked?'1':'0', fast0:$('cFast0').checked?'1':'0',
-    allow410:$('cAllow410').checked?'1':'0',
+    nodial:$('cNoDial').checked?'1':'0', allow410:$('cAllow410').checked?'1':'0',
     c_er:$('kEr').value, c_a:$('kA').value, c_b:$('kB').value,
     c_c:$('kC').value, c_d:$('kD').value, c_e:$('kE').value, c_f:$('kF').value
   });
@@ -451,7 +454,7 @@ async function poll(){
       $('cfgGap').value=c.gap; $('cfgSettle').value=c.settle;
       $('cVprog').checked=c.vprog; $('cVwr').checked=c.vwr;
       $('cKeep160').checked=c.keep160; $('cFast0').checked=c.fast0;
-      $('cAllow410').checked=c.allow410;
+      $('cNoDial').checked=c.nodial; $('cAllow410').checked=c.allow410;
       $('kEr').value='0x'+c.c_er.toString(16).padStart(2,'0');
       $('kA').value='0x'+c.c_a.toString(16).padStart(2,'0');
       $('kB').value='0x'+c.c_b.toString(16).padStart(2,'0');

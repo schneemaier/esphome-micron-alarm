@@ -36,6 +36,7 @@ struct ProgConfig {
   bool verify_writes = true;            // Re-enter address after writing to verify stored value
   bool preserve_installer_code = true;  // Skip Loc 160 during defaults/CSV write unless unchecked
   bool fast_phone_list = true;          // Stop reading Loc 0 after 2 consecutive erased digits
+  bool disable_dialer_361 = true;       // Erase Loc 361 (Call Attempts) on defaults to stop relay clicking
   bool allow_410_lockout = false;       // Safety guard: keep Loc 410 LED 3 ON unless explicitly allowed
   KeyComboConfig combos{};
 };
@@ -138,6 +139,13 @@ class Z8020Programmer {
       } else {
         set_bit_(write_mask_, i);
         count++;
+      }
+
+      // Optional dialer disable: erase Loc 361 (Call Attempts) on built-in defaults / omitted CSV rows
+      // (Z8020C still clicks the dialer relay with Loc 361=8 even when Loc 0 is empty)
+      if (loc.addr == 361 && cfg.disable_dialer_361 && is_bit_set_(write_mask_, i) &&
+          (!use_uploaded_csv_as_defaults || !in_csv)) {
+        target_buf_[loc.offset] = 0x00;
       }
 
       // Safety guard on Loc 410 LED 3 (emergency 1+3 power-up programming)

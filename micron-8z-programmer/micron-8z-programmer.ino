@@ -131,7 +131,7 @@ static void handle_status() {
            "\"read_n\":%u,\"wr_n\":%u,\"unch_n\":%u,\"ver_n\":%u,\"skip_n\":%u,\"err_n\":%u,"
            "\"rev\":%lu,\"has_read\":%s,\"up_n\":%u,\"msg\":\"%s\",\"probe\":\"%s\"},"
            "\"cfg\":{\"gap\":%u,\"settle\":%u,\"vprog\":%s,\"vwr\":%s,\"keep160\":%s,"
-           "\"fast0\":%s,\"allow410\":%s,\"c_er\":%u,\"c_a\":%u,\"c_b\":%u,\"c_c\":%u,"
+           "\"fast0\":%s,\"nodial\":%s,\"allow410\":%s,\"c_er\":%u,\"c_a\":%u,\"c_b\":%u,\"c_c\":%u,"
            "\"c_d\":%u,\"c_e\":%u,\"c_f\":%u}}",
            b.connected ? "true" : "false",
            b.detected_bits,
@@ -171,6 +171,7 @@ static void handle_status() {
            c.verify_writes ? "true" : "false",
            c.preserve_installer_code ? "true" : "false",
            c.fast_phone_list ? "true" : "false",
+           c.disable_dialer_361 ? "true" : "false",
            c.allow_410_lockout ? "true" : "false",
            c.combos.erase_1_3,
            c.combos.hex_a,
@@ -285,8 +286,12 @@ static void stream_csv(bool use_defaults) {
     def_s[sizeof(def_s) - 1] = '\0';
 
     if (use_defaults) {
-      strncpy(val_s, def_s, sizeof(val_s) - 1);
-      val_s[sizeof(val_s) - 1] = '\0';
+      if (loc.addr == 361 && programmer.cfg.disable_dialer_361) {
+        val_s[0] = '\0';
+      } else {
+        strncpy(val_s, def_s, sizeof(val_s) - 1);
+        val_s[sizeof(val_s) - 1] = '\0';
+      }
       snprintf(raw_s, sizeof(raw_s), "-");
     } else {
       bool unread = (st[i] == ROW_IDLE && cur[loc.offset] == VAL_UNREAD);
@@ -455,6 +460,7 @@ static void handle_config() {
   if (server.hasArg("vwr"))      c.verify_writes           = (server.arg("vwr") == "1");
   if (server.hasArg("keep160"))  c.preserve_installer_code = (server.arg("keep160") == "1");
   if (server.hasArg("fast0"))    c.fast_phone_list         = (server.arg("fast0") == "1");
+  if (server.hasArg("nodial"))   c.disable_dialer_361      = (server.arg("nodial") == "1");
   if (server.hasArg("allow410")) c.allow_410_lockout       = (server.arg("allow410") == "1");
 
   if (server.hasArg("c_er")) c.combos.erase_1_3 = parse_hex_u8(server.arg("c_er"), c.combos.erase_1_3);
