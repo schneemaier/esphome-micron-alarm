@@ -340,15 +340,16 @@ namespace esphome
         return;
       }
 
-      // Shift 6-sample history (6 frames on 8-zone; 6 full 4-partition cycles on 16-zone)
-      // to classify each bit as OFF, solid ON, or BLINKING.
-      for (uint8_t i = 0; i < 5; i++) {
+      // Shift sliding history (6 frames on 8-zone; 10 full 4-partition cycles on 16-zone
+      // to cleanly lock onto 4-ON / 4-OFF ~400 ms half-period blinking)
+      const uint8_t win = (this->alarm_board_type == MICRON_TYPE_16ZONE) ? BLINK_WIN_16ZONE : BLINK_WIN_8ZONE;
+      for (uint8_t i = 0; i < win - 1; i++) {
         this->filt_status_hist_[i] = this->filt_status_hist_[i + 1];
         this->filt_part16_hist_[i] = this->filt_part16_hist_[i + 1];
       }
-      this->filt_status_hist_[5] = filtered;
-      this->filt_part16_hist_[5] = filtered_parts;
-      if (this->filt_status_count_ < 6) {
+      this->filt_status_hist_[win - 1] = filtered;
+      this->filt_part16_hist_[win - 1] = filtered_parts;
+      if (this->filt_status_count_ < win) {
         this->filt_status_count_++;
         this->status = filtered;
         this->blinking_status = 0;
@@ -357,31 +358,27 @@ namespace esphome
         return;
       }
 
-      uint32_t h0 = this->filt_status_hist_[0];
-      uint32_t h1 = this->filt_status_hist_[1];
-      uint32_t h2 = this->filt_status_hist_[2];
-      uint32_t h3 = this->filt_status_hist_[3];
-      uint32_t h4 = this->filt_status_hist_[4];
-      uint32_t h5 = this->filt_status_hist_[5];
+      uint32_t any_rise = 0;
+      uint32_t any_fall = 0;
+      uint8_t p_rise = 0;
+      uint8_t p_fall = 0;
+      for (uint8_t i = 0; i < win - 1; i++) {
+        uint32_t a = this->filt_status_hist_[i];
+        uint32_t b = this->filt_status_hist_[i + 1];
+        any_rise |= (~a & b);
+        any_fall |= (a & ~b);
 
-      uint32_t any_rise = (~h0 & h1) | (~h1 & h2) | (~h2 & h3) | (~h3 & h4) | (~h4 & h5);
-      uint32_t any_fall = (h0 & ~h1) | (h1 & ~h2) | (h2 & ~h3) | (h3 & ~h4) | (h4 & ~h5);
+        uint8_t pa = this->filt_part16_hist_[i];
+        uint8_t pb = this->filt_part16_hist_[i + 1];
+        p_rise = static_cast<uint8_t>(p_rise | (~pa & pb));
+        p_fall = static_cast<uint8_t>(p_fall | (pa & ~pb));
+      }
 
       uint32_t blinking = any_rise & any_fall;
-      uint32_t solid_on = h5 & ~blinking;
-
-      uint8_t p0 = this->filt_part16_hist_[0];
-      uint8_t p1 = this->filt_part16_hist_[1];
-      uint8_t p2 = this->filt_part16_hist_[2];
-      uint8_t p3 = this->filt_part16_hist_[3];
-      uint8_t p4 = this->filt_part16_hist_[4];
-      uint8_t p5 = this->filt_part16_hist_[5];
-
-      uint8_t p_rise = static_cast<uint8_t>((~p0 & p1) | (~p1 & p2) | (~p2 & p3) | (~p3 & p4) | (~p4 & p5));
-      uint8_t p_fall = static_cast<uint8_t>((p0 & ~p1) | (p1 & ~p2) | (p2 & ~p3) | (p3 & ~p4) | (p4 & ~p5));
+      uint32_t solid_on = this->filt_status_hist_[win - 1] & ~blinking;
 
       uint8_t p_blinking = static_cast<uint8_t>(p_rise & p_fall);
-      uint8_t p_solid = static_cast<uint8_t>(p5 & ~p_blinking);
+      uint8_t p_solid = static_cast<uint8_t>(this->filt_part16_hist_[win - 1] & ~p_blinking);
 
       this->status = solid_on;
       this->blinking_status = blinking;
@@ -497,30 +494,42 @@ namespace esphome
       bool is_connected = (now_ms - last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS;
       bool blink_on = ((now_ms / MICRON_BLINK_HALF_PERIOD_MS) & 1U) != 0;
       uint32_t status = is_connected ? (raw_status | (blink_on ? raw_blinking : 0U)) : 0U;
+      uint32_t blinking_now = is_connected ? raw_blinking : 0U;
       uint8_t parts = is_connected ? static_cast<uint8_t>(raw_part_armed | (blink_on ? raw_part_blinking : 0U)) : 0U;
 
-      if (!this->has_published_state_ || status != this->last_published_status_ || parts != this->last_published_parts_) {
+      if (!this->has_published_state_ || status != this->last_published_status_ ||
+          blinking_now != this->last_published_blinking_ || parts != this->last_published_parts_) {
         this->last_published_status_ = status;
+        this->last_published_blinking_ = blinking_now;
         this->last_published_parts_ = parts;
 
         if (board_type == MICRON_TYPE_16ZONE) {
-          // Verified Z16040C 16-zone mapping (4-partition aggregated wire order)
+          // Verified Z16040C 16-zone mapping (4-partition aggregated wire order, verified on MX-900)
           if (this->m_binary_sensor_) {
             this->m_binary_sensor_->publish_state((status & MICRON16_MAINS_MASK) == MICRON16_MAINS_MASK);
           }
           if (this->battery_binary_sensor_) {
-            this->battery_binary_sensor_->publish_state((status & MICRON16_FAULT_MASK) == MICRON16_FAULT_MASK);
+            // b21 blinking = AC mains failed / running on battery
+            this->battery_binary_sensor_->publish_state((blinking_now & MICRON16_MAINS_MASK) != 0);
           }
-          // Per-partition armed flags extracted from byte[2] & 0x04 inside each A/B/C/D subframe
+          if (this->alarm_binary_sensor_) {
+            // b20 = Bell / Alarm icon (rings bell & animates lock)
+            this->alarm_binary_sensor_->publish_state((status & MICRON16_ALARM_MASK) != 0);
+          }
+          if (this->fault_binary_sensor_) {
+            // b19 = System Fault '!' icon
+            this->fault_binary_sensor_->publish_state((status & MICRON16_FAULT_MASK) != 0);
+          }
+          // Per-partition armed flags extracted from b18 (0x04) inside each A(00)/B(10)/C(01)/D(11) subframe
           if (this->zonea_binary_sensor_) this->zonea_binary_sensor_->publish_state((parts & 0x01U) != 0);
           if (this->zoneb_binary_sensor_) this->zoneb_binary_sensor_->publish_state((parts & 0x02U) != 0);
           if (this->zonec_binary_sensor_) this->zonec_binary_sensor_->publish_state((parts & 0x04U) != 0);
           if (this->zoned_binary_sensor_) this->zoned_binary_sensor_->publish_state((parts & 0x08U) != 0);
-          // Night and Beep bits on Z16040C are pending MX-900 bench verification
-          if (this->beep1_binary_sensor_) this->beep1_binary_sensor_->publish_state(false);
-          if (this->beep3_binary_sensor_) this->beep3_binary_sensor_->publish_state(false);
-          if (this->night_binary_sensor_) this->night_binary_sensor_->publish_state(false);
-          if (this->test2_binary_sensor_) this->test2_binary_sensor_->publish_state(false);
+          // b24..b27 = Keypad beeper tones; b16 = Moon icon (Night Armed)
+          if (this->beep1_binary_sensor_) this->beep1_binary_sensor_->publish_state((status & MICRON16_BEEP_MASK) != 0);
+          if (this->beep3_binary_sensor_) this->beep3_binary_sensor_->publish_state((status & MICRON16_BEEP_HIGH_MASK) != 0);
+          if (this->night_binary_sensor_) this->night_binary_sensor_->publish_state((status & MICRON16_NIGHT_MASK) != 0);
+          if (this->test2_binary_sensor_) this->test2_binary_sensor_->publish_state((status & 0x00020000UL) != 0);
 
           if (this->zone1_binary_sensor_)  this->zone1_binary_sensor_->publish_state((status & MICRON16_ZONE_1_MASK) == MICRON16_ZONE_1_MASK);
           if (this->zone2_binary_sensor_)  this->zone2_binary_sensor_->publish_state((status & MICRON16_ZONE_2_MASK) == MICRON16_ZONE_2_MASK);
@@ -545,6 +554,16 @@ namespace esphome
           }
           if (this->battery_binary_sensor_) {
             this->battery_binary_sensor_->publish_state((status & MICRON_BATTERY_MASK) == MICRON_BATTERY_MASK);
+          }
+          if (this->alarm_binary_sensor_) {
+            // 8-zone alarm (Bell): Zone A or Zone B blinking AND an alarming zone blinking (distinguishes from Prog Data Mode)
+            bool part_blink = (blinking_now & (MICRON_ZONE_A_MASK | MICRON_ZONE_B_MASK)) != 0;
+            bool zone_blink = (blinking_now & 0x0000033FUL) != 0;
+            this->alarm_binary_sensor_->publish_state(part_blink && zone_blink);
+          }
+          if (this->fault_binary_sensor_) {
+            // 8-zone system fault: Mains LED (M) blinking
+            this->fault_binary_sensor_->publish_state((blinking_now & MICRON_M_MASK) != 0);
           }
           if (this->zonea_binary_sensor_) {
             this->zonea_binary_sensor_->publish_state((status & MICRON_ZONE_A_MASK) == MICRON_ZONE_A_MASK);

@@ -79,6 +79,10 @@ micron:
     name: "Alarm M Indicator"
   battery:
     name: "Alarm On Battery"
+  alarm:
+    name: "Alarm Triggered"
+  fault:
+    name: "Alarm System Fault"
   beep1:
     name: "Alarm Beep 1"
   beep3:

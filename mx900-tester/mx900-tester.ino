@@ -310,8 +310,8 @@ const L24 = [
   {name:'Byte 2 (bits 7..0)',  shift:0, labels:['Beep 3','Zone A','Zone 6','Zone 5','Zone 4','Zone 3','Zone 2','Zone 1']}
 ];
 const L40 = [
-  {name:'Byte 1 (bits 31..24 — Status / Beep / Alarm?)', shift:24, labels:['B1.7','B1.6','B1.5','B1.4','B1.3 (Alm)','B1.2 (Alm)','B1.1 (Alm)','B1.0 (Alm)']},
-  {name:'Byte 2 (bits 23..16 — Subframe + Icons)',       shift:16, labels:['SF1 (0x80)','SF0 (0x40)','AC/Power','B2.4','Fault !','Armed/Lock','B2.1','B2.0']},
+  {name:'Byte 1 (bits 31..24 — Unused + Keypad Beeps)',  shift:24, labels:['Unused','Unused','Unused','Unused','Beep 3','Beep 2','Beep 1','Beep 0']},
+  {name:'Byte 2 (bits 23..16 — Subframe + Icons)',       shift:16, labels:['SF1 (0x80)','SF0 (0x40)','AC / Bat','Bell/Alarm','Fault !','Arm/Lock','B2.1 (?)','Night/Moon']},
   {name:'Byte 3 (bits 15..8 — Zones 1..8 MSB-first)',    shift:8,  labels:['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5','Zone 6','Zone 7','Zone 8']},
   {name:'Byte 4 (bits 7..0 — Zones 9..16 MSB-first)',    shift:0,  labels:['Zone 9','Zone 10','Zone 11','Zone 12','Zone 13','Zone 14','Zone 15','Zone 16']}
 ];
@@ -557,10 +557,11 @@ function renderPresets(is40){
   const list = is40 ? [
     ['Standby (.lac)',       ()=>postCfg({bits:40,sf_mode:1,s0:'00200000',s1:'00200000',s2:'00200000',s3:'00200000',b0:'0',b1:'0',b2:'0',b3:'0'})],
     ['Standby Z5+Z15 (.lac)',()=>postCfg({bits:40,sf_mode:1,s0:'00200000',s1:'00200000',s2:'00200000',s3:'00200802',b0:'0',b1:'0',b2:'0',b3:'0'})],
+    ['Armed Part A Only',    ()=>postCfg({bits:40,sf_mode:1,s0:'00200000',s1:'00200000',s2:'00200000',s3:'00240000',b0:'0',b1:'0',b2:'0',b3:'0'})],
     ['Armed A+B+C+D',        ()=>postCfg({bits:40,sf_mode:1,s0:'00240000',s1:'00240000',s2:'00240000',s3:'00240000',b0:'0',b1:'0',b2:'0',b3:'0'})],
+    ['Night Armed (Moon)',   ()=>postCfg({bits:40,sf_mode:1,s0:'00210000',s1:'00210000',s2:'00210000',s3:'00250000',b0:'0',b1:'0',b2:'0',b3:'0'})],
+    ['Alarm Bell (b20)',     ()=>postCfg({bits:40,sf_mode:1,s0:'00300000',s1:'00300000',s2:'00300000',s3:'00340800',b0:'0',b1:'0',b2:'0',b3:'00000800'})],
     ['Alarming 4-SF (.lac)', ()=>postCfg({bits:40,sf_mode:1,s0:'0824F000',s1:'082401E0',s2:'0824001C',s3:'08240E03',b0:'07000000',b1:'07000000',b2:'07000000',b3:'07000000'})],
-    ['Prog Address (.lac)',  ()=>postCfg({bits:40,sf_mode:1,s0:'0',s1:'0',s2:'0',s3:'0',b0:'0',b1:'0',b2:'0',b3:'0'})],
-    ['Prog Addr 400 (.lac)', ()=>postCfg({bits:40,sf_mode:1,s0:'0008F000',s1:'0008F000',s2:'0008F000',s3:'0008F000',b0:'0',b1:'0',b2:'0',b3:'0'})],
     ['All 16 Zones ON',      ()=>postCfg({bits:40,sf_mode:1,s0:'0020FFFF',s1:'0020FFFF',s2:'0020FFFF',s3:'0020FFFF',b0:'0',b1:'0',b2:'0',b3:'0'})]
   ] : [
     ['Standby (Mains M)',    ()=>postCfg({bits:24,s0:'2000',b0:'0000'})],
@@ -608,7 +609,8 @@ function setMode(bits){
   stopWalk();
   document.getElementById('baseHex').value = (bits===40)?'00200000':'2000';
   const gap = (bits===40)?4460:20000;
-  postCfg({bits, sf_mode:1, gap_us: gap});
+  const bh = (bits===40)?4:2;
+  postCfg({bits, sf_mode:1, gap_us: gap, blink_half: bh});
 }
 function toggleTx(){ if(!st) return; st.tx = st.tx?0:1; render(false); postCfg({tx: st.tx}); }
 function setRxHw(div){ if(!st) return; st.di_inv = div?1:0; render(false); postCfg({di_inv: st.di_inv}); }
@@ -769,7 +771,7 @@ function resetTiming(){
     low_us: 215,
     high_us: 305,
     gap_us: st.bits===40 ? 4460 : 20000,
-    blink_half: 2,
+    blink_half: st.bits===40 ? 4 : 2,
     clk_inv: 0,
     do_inv: 0
   });

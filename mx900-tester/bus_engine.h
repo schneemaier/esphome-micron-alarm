@@ -35,7 +35,7 @@ struct BusConfig {
   bool tx_enabled = true;
   uint8_t frame_bits = 40;              // 24 (8-zone) or 40 (16-zone)
   uint8_t sf_mode = SF_AUTO_4SF;        // SubframeMode (40-bit mode only; default: independent 4-SF)
-  uint8_t blink_half_cycles = 2;        // 24-bit: frames per half-period; 40-bit: 4-SF cycles per half-period
+  uint8_t blink_half_cycles = 4;        // 24-bit: 2 frames (~65ms); 40-bit: 4 full 4-SF cycles (~400ms)
 
   // Wire-order payload words:
   //   24-bit mode: lower 16 bits = (byte[1] << 8) | byte[2]

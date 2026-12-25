@@ -75,29 +75,34 @@ namespace esphome
     static const uint32_t MICRON_KEY_BEEP_1_MASK = 0x00008000UL;
 
     // 16-zone Z16040C verified masks (wire order: byte[1]<<24 | byte[2]<<16 | byte[3]<<8 | byte[4])
-    // byte[2] & 0xC0 encodes the 4-partition subframe (00=Part A, 10=Part B, 01=Part C, 11=Part D)
-    static const uint32_t MICRON16_SUBFRAME_MASK = 0x00C00000UL;
-    static const uint32_t MICRON16_MAINS_MASK    = 0x00200000UL; // AC / Power icon (OFF in Prog Address Mode)
-    static const uint32_t MICRON16_FAULT_MASK    = 0x00080000UL; // System Fault '!' / Prog Data Entry Mode
-    static const uint32_t MICRON16_ARMED_MASK    = 0x00040000UL; // Per-partition Armed flag (inside each A/B/C/D subframe)
+    // byte[1] bits 3..0 (b27..b24): keypad beeper tones; bits 7..4 (b31..b28): unused on MX-900
+    // byte[2] & 0xC0 (b23..b22): 4-partition subframe selector (00=Part A, 10=Part B, 01=Part C, 11=Part D)
+    static const uint32_t MICRON16_BEEP_MASK      = 0x0F000000UL; // Keypad beeps (b24..b27)
+    static const uint32_t MICRON16_BEEP_HIGH_MASK = 0x0C000000UL; // High/alarm beep tones (b26..b27)
+    static const uint32_t MICRON16_SUBFRAME_MASK  = 0x00C00000UL; // Subframe ID (00=A, 10=B, 01=C, 11=D)
+    static const uint32_t MICRON16_MAINS_MASK     = 0x00200000UL; // b21: AC / Power plug (ON=AC OK, BLINK=Battery/Mains fail)
+    static const uint32_t MICRON16_ALARM_MASK     = 0x00100000UL; // b20: Bell / Alarm active (rings bell & animates lock)
+    static const uint32_t MICRON16_FAULT_MASK     = 0x00080000UL; // b19: System Fault '!' icon / Prog Data Mode
+    static const uint32_t MICRON16_ARMED_MASK     = 0x00040000UL; // b18: Armed / Lock icon + Partition A/B/C/D per subframe
+    static const uint32_t MICRON16_NIGHT_MASK     = 0x00010000UL; // b16: Moon icon (Night Armed)
 
     // Zones 1..16 (verified MSB-first in byte[3] and byte[4], aggregated across all 4 partition subframes)
-    static const uint32_t MICRON16_ZONE_1_MASK   = 0x00008000UL;
-    static const uint32_t MICRON16_ZONE_2_MASK   = 0x00004000UL;
-    static const uint32_t MICRON16_ZONE_3_MASK   = 0x00002000UL;
-    static const uint32_t MICRON16_ZONE_4_MASK   = 0x00001000UL;
-    static const uint32_t MICRON16_ZONE_5_MASK   = 0x00000800UL;
-    static const uint32_t MICRON16_ZONE_6_MASK   = 0x00000400UL;
-    static const uint32_t MICRON16_ZONE_7_MASK   = 0x00000200UL;
-    static const uint32_t MICRON16_ZONE_8_MASK   = 0x00000100UL;
-    static const uint32_t MICRON16_ZONE_9_MASK   = 0x00000080UL;
-    static const uint32_t MICRON16_ZONE_10_MASK  = 0x00000040UL;
-    static const uint32_t MICRON16_ZONE_11_MASK  = 0x00000020UL;
-    static const uint32_t MICRON16_ZONE_12_MASK  = 0x00000010UL;
-    static const uint32_t MICRON16_ZONE_13_MASK  = 0x00000008UL;
-    static const uint32_t MICRON16_ZONE_14_MASK  = 0x00000004UL;
-    static const uint32_t MICRON16_ZONE_15_MASK  = 0x00000002UL;
-    static const uint32_t MICRON16_ZONE_16_MASK  = 0x00000001UL;
+    static const uint32_t MICRON16_ZONE_1_MASK    = 0x00008000UL;
+    static const uint32_t MICRON16_ZONE_2_MASK    = 0x00004000UL;
+    static const uint32_t MICRON16_ZONE_3_MASK    = 0x00002000UL;
+    static const uint32_t MICRON16_ZONE_4_MASK    = 0x00001000UL;
+    static const uint32_t MICRON16_ZONE_5_MASK    = 0x00000800UL;
+    static const uint32_t MICRON16_ZONE_6_MASK    = 0x00000400UL;
+    static const uint32_t MICRON16_ZONE_7_MASK    = 0x00000200UL;
+    static const uint32_t MICRON16_ZONE_8_MASK    = 0x00000100UL;
+    static const uint32_t MICRON16_ZONE_9_MASK    = 0x00000080UL;
+    static const uint32_t MICRON16_ZONE_10_MASK   = 0x00000040UL;
+    static const uint32_t MICRON16_ZONE_11_MASK   = 0x00000020UL;
+    static const uint32_t MICRON16_ZONE_12_MASK   = 0x00000010UL;
+    static const uint32_t MICRON16_ZONE_13_MASK   = 0x00000008UL;
+    static const uint32_t MICRON16_ZONE_14_MASK   = 0x00000004UL;
+    static const uint32_t MICRON16_ZONE_15_MASK   = 0x00000002UL;
+    static const uint32_t MICRON16_ZONE_16_MASK   = 0x00000001UL;
 
     static const uint32_t MICRON_MAX_COMMAND_DELAY_MS = 240;
 
@@ -181,11 +186,13 @@ namespace esphome
       uint32_t last_edge_us_ = 0;
       uint32_t packet_interference_edges_ = 0;
 
-      // 3-frame majority filter + 6-frame blink detector (8-zone) / 6-cycle blink detector (16-zone)
+      // 3-frame majority filter + blink detector (6 frames on 8-zone; 10 full 4-SF cycles on 16-zone)
+      static const uint8_t BLINK_WIN_8ZONE = 6;
+      static const uint8_t BLINK_WIN_16ZONE = 10;
       uint32_t raw_status_hist_[3]{0, 0, 0};
       uint8_t raw_status_count_ = 0;
-      uint32_t filt_status_hist_[6]{0, 0, 0, 0, 0, 0};
-      uint8_t filt_part16_hist_[6]{0, 0, 0, 0, 0, 0};
+      uint32_t filt_status_hist_[BLINK_WIN_16ZONE]{};
+      uint8_t filt_part16_hist_[BLINK_WIN_16ZONE]{};
       uint8_t filt_status_count_ = 0;
       uint8_t pending_command_ = 0;
       bool has_pending_command_ = false;
@@ -215,6 +222,8 @@ namespace esphome
 
       void set_m_binary_sensor(binary_sensor::BinarySensor *m_binary_sensor) { m_binary_sensor_ = m_binary_sensor; }
       void set_battery_binary_sensor(binary_sensor::BinarySensor *battery_binary_sensor) { battery_binary_sensor_ = battery_binary_sensor; }
+      void set_alarm_binary_sensor(binary_sensor::BinarySensor *alarm_binary_sensor) { alarm_binary_sensor_ = alarm_binary_sensor; }
+      void set_fault_binary_sensor(binary_sensor::BinarySensor *fault_binary_sensor) { fault_binary_sensor_ = fault_binary_sensor; }
       void set_zonea_binary_sensor(binary_sensor::BinarySensor *zonea_binary_sensor) { zonea_binary_sensor_ = zonea_binary_sensor; }
       void set_zoneb_binary_sensor(binary_sensor::BinarySensor *zoneb_binary_sensor) { zoneb_binary_sensor_ = zoneb_binary_sensor; }
       void set_zonec_binary_sensor(binary_sensor::BinarySensor *zonec_binary_sensor) { zonec_binary_sensor_ = zonec_binary_sensor; }
@@ -273,6 +282,8 @@ namespace esphome
 
       binary_sensor::BinarySensor *m_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *battery_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *alarm_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *fault_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *zonea_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *zoneb_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *zonec_binary_sensor_{nullptr};
@@ -313,6 +324,7 @@ namespace esphome
       bool board_identified_logged_ = false;
       bool has_published_state_ = false;
       uint32_t last_published_status_ = 0;
+      uint32_t last_published_blinking_ = 0;
       uint8_t last_published_parts_ = 0;
       bool has_published_sf16_ = false;
       uint32_t last_published_sf16_[4]{0, 0, 0, 0};

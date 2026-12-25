@@ -6,13 +6,13 @@ ESPHome custom component for interfacing **Micron** alarm panels (**SCORPION / L
 
 | Panel Family | Frame Format | Status |
 |---|---|---|
-| **8-Zone** (`Micron SCORPION Z8020C` / Z4120C / Z6020C) | 24-bit (1 cmd + 2 status bytes, ~32 ms/frame) | **Verified working** — auto-detection, Zones 1–8, partitions A/B, 3-state (`OFF` / `ON` / `BLINKING` @ 2 Hz) indicators, bidirectional keypad reading & command sending |
-| **16-Zone** (`Micron SCORPION Z16040C`) | 40-bit (1 cmd + 4 status bytes, ~25 ms/frame, 4 partition subframes) | **Partially verified & implemented** — 40-bit auto-detection, 4-partition subframe aggregation (`00`=A, `10`=B, `01`=C, `11`=D), Zones 1–16, per-partition Armed (`zoneA`–`zoneD` with blink), AC/Power (`m`), System Fault (`battery`), and 4-subframe `Status` display implemented; Night & Beep bits pending MX-900 bench verification |
+| **8-Zone** (`Micron SCORPION Z8020C` / Z4120C / Z6020C) | 24-bit (1 cmd + 2 status bytes, ~32 ms/frame) | **Verified working** — auto-detection, Zones 1–8, partitions A/B, 3-state (`OFF` / `ON` / `BLINKING` @ 2 Hz) indicators, `alarm` & `fault` detection, bidirectional keypad reading & command sending |
+| **16-Zone** (`Micron SCORPION Z16040C`) | 40-bit (1 cmd + 4 status bytes, ~25 ms/frame, 4 partition subframes) | **Verified & implemented** — 40-bit auto-detection, 4-partition subframe aggregation (`00`=A, `10`=B, `01`=C, `11`=D), Zones 1–16, per-partition Armed (`zoneA`–`zoneD` + lock), Alarm Bell (`alarm`), System Fault (`fault`), Night Armed (`night`), AC/Power (`m`) & On-Battery (`battery`), Keypad Beeps (`beep1`/`beep3`), 10-cycle blink detection, and 4-subframe `Status` display |
 
 - Tested with **ESPHome 2026.12+** (Arduino framework on ESP8266).
 - Uses a **single interrupt pin (`clock_pin` with `INTERRUPT_ANY_EDGE`)** — no second clock pin is required.
 - Includes a standalone ESP8266 **MX-900 Panel Emulator & Protocol Tester** in [`mx900-tester/`](mx900-tester/) for bench testing a disconnected MX-900 keypad in both 24-bit and 40-bit modes.
-- Includes a standalone ESP8266 **8-Zone (Z8020C) Settings Programmer** in [`micron-8z-programmer/`](micron-8z-programmer/) to read/export all 178 panel settings to CSV, write factory defaults, or program settings from an uploaded CSV over the keypad bus.
+- Includes a standalone ESP8266 **8-Zone (Z8020C) Settings Programmer** in [`micron-8z-programmer/`](micron-8z-programmer/) to read/export all 178 panel settings to CSV, write factory defaults, program from CSV, and run non-programming utilities (event history `80#`, faults `89#`, clock, auto-arm, quick controls).
 
 ---
 
@@ -43,8 +43,16 @@ Physical `CLOCK` idles **HIGH (~12–13.8 V)** and `DATA` is open-collector **ac
    - Each keypress is transmitted in **2 consecutive frames**.
 2. **Panel → Keypad (cycles 8–23 for 8-zone, 8–39 for 16-zone):**
    - Panel updates status bits on **physical falling edges**; keypad and ESPHome sample them on **physical rising edges**.
-   - **8-Zone (`Z8020C`) 3-state decoding:** Every state repeats twice consecutively; blinking indicators toggle 2 frames ON / 2 frames OFF. The component applies a 3-frame majority noise filter and drives blinking `binary_sensor` entities synchronously at **2 Hz** (`250 ms` ON / `250 ms` OFF).
-   - **16-Zone (`Z16040C`) 4-partition subframes:** 40-bit frames with ~4.46 ms inter-frame gap; `byte[2] & 0xC0` selects the partition subframe (`00` = Partition A, `10` = Partition B, `01` = Partition C, `11` = Partition D), cycling `B → C → D → A` every ~100 ms. Zones 1–16 are packed MSB-first in `byte[3..4]` per partition and aggregated across all 4 subframes. `byte[2] & 0x20` = AC/Power (`m`), `byte[2] & 0x08` = System Fault `!` / Data Entry Mode (`battery`), `byte[2] & 0x04` = per-partition Armed flag (`zoneA`–`zoneD` with 2 Hz blink support). The `Status` text sensor reports all 4 subframes as `A:XXXXXXXX B:XXXXXXXX C:XXXXXXXX D:XXXXXXXX`. Remaining `byte[1]`/`byte[2]` bits are being mapped via [`mx900-tester/`](mx900-tester/).
+   - **8-Zone (`Z8020C`) 3-state decoding:** Every state repeats twice consecutively; blinking indicators toggle 2 frames ON / 2 frames OFF. The component applies a 3-frame majority noise filter and drives blinking `binary_sensor` entities synchronously at **2 Hz** (`250 ms` ON / `250 ms` OFF). An active alarm (`alarm`) is detected when Zone A or Zone B is blinking along with an alarming zone (distinguishing alarm from Programming Data Mode); a blinking Mains LED (`M`) sets `fault`.
+   - **16-Zone (`Z16040C`) 4-partition subframes (bench-verified on MX-900):** 40-bit frames with ~4.46 ms inter-frame gap; `byte[2] & 0xC0` (`b23`–`b22`) selects the partition subframe (`00` = Partition A, `10` = Partition B, `01` = Partition C, `11` = Partition D), cycling `B → C → D → A` every ~100 ms:
+     - `b27`–`b24` (`0x0F000000`): Keypad beeper tones (`beep1` / `beep3`); `b31`–`b28` unused on MX-900.
+     - `b21` (`0x00200000`): AC / Power plug (`m`; blinking = on battery / AC fail → `battery`).
+     - `b20` (`0x00100000`): Bell / Alarm active (`alarm`, animates bell & lock icon on MX-900).
+     - `b19` (`0x00080000`): System Fault `!` (`fault`).
+     - `b18` (`0x00040000`): Per-partition Armed / Lock (`zoneA`–`zoneD`, paired with `b23`–`b22`).
+     - `b16` (`0x00010000`): Night Armed / Moon icon (`night`).
+     - `b15`–`b0` (`0x0000FFFF`): Zones 1–16 MSB-first per partition, aggregated across all 4 subframes.
+     - Blinking uses a 10-cycle (~1 s) window to track normal 16-zone ~400 ms half-period blinks cleanly. The `Status` text sensor reports all 4 subframes as `A:XXXXXXXX B:XXXXXXXX C:XXXXXXXX D:XXXXXXXX`.
 
 ---
 
@@ -89,6 +97,10 @@ micron:
     name: "Alarm M Indicator"
   battery:
     name: "Alarm On Battery"
+  alarm:
+    name: "Alarm Triggered"
+  fault:
+    name: "Alarm System Fault"
   night:
     name: "Alarm Night Armed"
   beep1:

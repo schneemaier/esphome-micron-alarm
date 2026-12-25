@@ -44,6 +44,8 @@ CONF_CONNECTED = "connected"
 
 CONF_M = "m"
 CONF_BATTERY = "battery"
+CONF_ALARM = "alarm"
+CONF_FAULT = "fault"
 CONF_ZONE_A = "zoneA"
 CONF_ZONE_B = "zoneB"
 CONF_ZONE_C = "zoneC"
@@ -93,6 +95,14 @@ CONFIG_SCHEMA = cv.All(
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
             cv.Optional(CONF_BATTERY): binary_sensor.binary_sensor_schema(
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_ALARM): binary_sensor.binary_sensor_schema(
+                device_class = DEVICE_CLASS_PROBLEM,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_FAULT): binary_sensor.binary_sensor_schema(
+                device_class = DEVICE_CLASS_PROBLEM,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
             cv.Optional(CONF_ZONE_A): binary_sensor.binary_sensor_schema(
@@ -235,6 +245,14 @@ async def to_code(config):
     if CONF_BATTERY in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_BATTERY])
         cg.add(var.set_battery_binary_sensor(sens))
+
+    if CONF_ALARM in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_ALARM])
+        cg.add(var.set_alarm_binary_sensor(sens))
+
+    if CONF_FAULT in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_FAULT])
+        cg.add(var.set_fault_binary_sensor(sens))
 
     if CONF_ZONE_A in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_ZONE_A])
