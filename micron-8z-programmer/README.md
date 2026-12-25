@@ -79,7 +79,7 @@ address,type,length,name,value,default_value,raw_leds
 
 If you have not already installed `arduino-cli` and the ESP8266 core, see [`../mx900-tester/README.md`](../mx900-tester/README.md#compile--upload-on-debian--ubuntu-linux).
 
-1. *(Optional)* Edit `WIFI_STA_SSID` / `WIFI_STA_PASS` at the top of `micron-8z-programmer.ino` if you want it to join your home Wi-Fi; otherwise leave them empty to use the built-in AP (`Micron-8Z-Prog` / `micron1234` at `http://192.168.4.1`).
+1. *(Optional)* Copy `micron-8z-programmer/wifi_secrets.h.example` to `micron-8z-programmer/wifi_secrets.h` (ignored by git) and fill in `WIFI_STA_SSID` / `WIFI_STA_PASS` if you want it to join your home Wi-Fi; otherwise skip this step to use the built-in AP (`Micron-8Z-Prog` / `micron1234` at `http://192.168.4.1`).
 2. Compile (works on both **1 MB** `d1_mini_lite` and **4 MB** `d1_mini` boards):
    ```bash
    # 1 MB flash (ESP8285 / 1 MB ESP8266EX — safest universal profile)

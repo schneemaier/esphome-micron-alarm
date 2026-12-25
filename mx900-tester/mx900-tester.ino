@@ -26,13 +26,26 @@ using namespace micron_tester;
 // USER CONFIGURATION
 // ============================================================================
 
-// Optional home Wi-Fi (STA). Leave WIFI_STA_SSID empty to always start AP mode.
-static const char *WIFI_STA_SSID = "";
-static const char *WIFI_STA_PASS = "";
+// Copy wifi_secrets.h.example -> wifi_secrets.h (git-ignored) to configure home Wi-Fi
+// without modifying tracked files. Leave WIFI_STA_SSID empty to always start AP mode.
+#if defined(__has_include)
+#if __has_include("wifi_secrets.h")
+#include "wifi_secrets.h"
+#endif
+#endif
 
-// Standalone Access Point fallback (default: http://192.168.4.1)
-static const char *WIFI_AP_SSID  = "Micron-MX900-Tester";
-static const char *WIFI_AP_PASS  = "micron1234";
+#ifndef WIFI_STA_SSID
+#define WIFI_STA_SSID ""
+#endif
+#ifndef WIFI_STA_PASS
+#define WIFI_STA_PASS ""
+#endif
+#ifndef WIFI_AP_SSID
+#define WIFI_AP_SSID  "Micron-MX900-Tester"
+#endif
+#ifndef WIFI_AP_PASS
+#define WIFI_AP_PASS  "micron1234"
+#endif
 
 // RX hardware default (also toggleable live in the Web UI and Serial console):
 //   false = Option A (Active inverting RX via Q3 BC182 transistor)

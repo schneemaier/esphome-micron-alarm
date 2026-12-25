@@ -93,7 +93,7 @@ arduino-cli core install esp8266:esp8266
 git clone -b work https://github.com/schneemaier/esphome-micron-alarm.git
 cd esphome-micron-alarm
 ```
-*(Optional: edit `WIFI_STA_SSID` / `WIFI_STA_PASS` or `DEFAULT_DATA_IN_INVERTED` at the top of `mx900-tester/mx900-tester.ino` if desired — by default it creates its own Wi-Fi AP.)*
+*(Optional: copy `mx900-tester/wifi_secrets.h.example` to `mx900-tester/wifi_secrets.h` — git-ignored — to configure home Wi-Fi `WIFI_STA_SSID` / `WIFI_STA_PASS` without dirtying tracked files. By default it creates its own Wi-Fi AP.)*
 
 #### 5. Compile for 1 MB Flash Wemos D1 Mini
 Many 1 MB Wemos D1 Mini boards use an **ESP8285 (`d1_mini_lite`)** which requires `DOUT` flash mode. The `d1_mini_lite` board profile compiles with `DOUT` and **1 MB flash (no FS)**, which boots cleanly on **both** ESP8285 and 1 MB ESP8266EX boards:

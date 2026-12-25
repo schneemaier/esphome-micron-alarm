@@ -36,3 +36,6 @@ toggle-example
 .esphome
 dimmable-light-example
 dual-switch-cover-example
+
+# Local Wi-Fi credentials (copy from wifi_secrets.h.example)
+wifi_secrets.h

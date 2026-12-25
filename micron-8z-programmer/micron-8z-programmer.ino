@@ -20,13 +20,27 @@
 #include "prog_engine.h"
 #include "web_ui.h"
 
-// ---- Optional Home Wi-Fi (leave WIFI_STA_SSID empty for standalone AP mode) ----
-static const char *WIFI_STA_SSID = "";
-static const char *WIFI_STA_PASS = "";
+// ---- Wi-Fi Credentials ----
+// Copy wifi_secrets.h.example -> wifi_secrets.h (git-ignored) to configure home Wi-Fi
+// without modifying tracked files. Leave WIFI_STA_SSID empty for standalone AP mode.
+#if defined(__has_include)
+#if __has_include("wifi_secrets.h")
+#include "wifi_secrets.h"
+#endif
+#endif
 
-// ---- Standalone Access Point fallback ----
-static const char *WIFI_AP_SSID  = "Micron-8Z-Prog";
-static const char *WIFI_AP_PASS  = "micron1234";
+#ifndef WIFI_STA_SSID
+#define WIFI_STA_SSID ""
+#endif
+#ifndef WIFI_STA_PASS
+#define WIFI_STA_PASS ""
+#endif
+#ifndef WIFI_AP_SSID
+#define WIFI_AP_SSID  "Micron-8Z-Prog"
+#endif
+#ifndef WIFI_AP_PASS
+#define WIFI_AP_PASS  "micron1234"
+#endif
 
 // ---- Hardware Pin Mapping (Wemos D1 Mini, matches main Schematic.png) ----
 static const uint8_t PIN_CLK      = 5;   // D1 / GPIO5
