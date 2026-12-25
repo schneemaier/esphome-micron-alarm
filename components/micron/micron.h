@@ -64,7 +64,8 @@ namespace esphome
     static const uint32_t MICRON_ZONE_5_MASK = 0x00000010UL;
     static const uint32_t MICRON_ZONE_6_MASK = 0x00000020UL;
     static const uint32_t MICRON_ZONE_A_MASK = 0x00000040UL;
-    static const uint32_t MICRON_KEY_BEEP_3_MASK = 0x00000080UL;
+    static const uint32_t MICRON_KEY_BEEP_3_MASK = 0x00000080UL; // b7: Partition A beeper (solid tone while ON)
+    static const uint32_t MICRON_BEEP_A_MASK = MICRON_KEY_BEEP_3_MASK;
     static const uint32_t MICRON_ZONE_7_MASK = 0x00000100UL;
     static const uint32_t MICRON_ZONE_8_MASK = 0x00000200UL;
     static const uint32_t MICRON_NIGHT_ARMED_MASK = 0x00000400UL;
@@ -72,13 +73,19 @@ namespace esphome
     static const uint32_t MICRON_BATTERY_MASK = 0x00001000UL;
     static const uint32_t MICRON_M_MASK = 0x00002000UL;
     static const uint32_t MICRON_ZONE_B_MASK = 0x00004000UL;
-    static const uint32_t MICRON_KEY_BEEP_1_MASK = 0x00008000UL;
+    static const uint32_t MICRON_KEY_BEEP_1_MASK = 0x00008000UL; // b15: Partition B beeper (solid tone while ON)
+    static const uint32_t MICRON_BEEP_B_MASK = MICRON_KEY_BEEP_1_MASK;
 
     // 16-zone Z16040C verified masks (wire order: byte[1]<<24 | byte[2]<<16 | byte[3]<<8 | byte[4])
-    // byte[1] bits 3..0 (b27..b24): keypad beeper tones; bits 7..4 (b31..b28): unused on MX-900
+    // byte[1] bits 3..0 (b27..b24): per-partition keypad beepers (solid tone while ON; panel pulses patterns)
+    // byte[1] bits 7..4 (b31..b28): unused on MX-900
     // byte[2] & 0xC0 (b23..b22): 4-partition subframe selector (00=Part A, 10=Part B, 01=Part C, 11=Part D)
-    static const uint32_t MICRON16_BEEP_MASK      = 0x0F000000UL; // Keypad beeps (b24..b27)
-    static const uint32_t MICRON16_BEEP_HIGH_MASK = 0x0C000000UL; // High/alarm beep tones (b26..b27)
+    static const uint32_t MICRON16_BEEP_A_MASK    = 0x01000000UL; // b24: Partition A beeper
+    static const uint32_t MICRON16_BEEP_B_MASK    = 0x02000000UL; // b25: Partition B beeper
+    static const uint32_t MICRON16_BEEP_C_MASK    = 0x04000000UL; // b26: Partition C beeper
+    static const uint32_t MICRON16_BEEP_D_MASK    = 0x08000000UL; // b27: Partition D beeper
+    static const uint32_t MICRON16_BEEP_MASK      = 0x0F000000UL; // Any partition beeper (b24..b27)
+    static const uint32_t MICRON16_BEEP_HIGH_MASK = 0x0C000000UL; // Partitions C/D beeper (b26..b27)
     static const uint32_t MICRON16_SUBFRAME_MASK  = 0x00C00000UL; // Subframe ID (00=A, 10=B, 01=C, 11=D)
     static const uint32_t MICRON16_MAINS_MASK     = 0x00200000UL; // b21: AC / Power plug (ON=AC OK, BLINK=Battery/Mains fail)
     static const uint32_t MICRON16_ALARM_MASK     = 0x00100000UL; // b20: Bell / Alarm active (rings bell & animates lock)
