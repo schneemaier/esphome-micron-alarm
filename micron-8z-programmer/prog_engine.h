@@ -14,7 +14,10 @@ enum JobType : uint8_t {
   JOB_WRITE_DEFAULTS = 2,
   JOB_WRITE_CSV      = 3,
   JOB_PROBE_READ     = 4,
-  JOB_PROBE_WRITE    = 5
+  JOB_PROBE_WRITE    = 5,
+  JOB_READ_HISTORY   = 6,
+  JOB_READ_FAULTS    = 7,
+  JOB_USER_SEQ       = 8
 };
 
 enum RowState : uint8_t {
@@ -32,6 +35,7 @@ struct ProgConfig {
   uint16_t key_gap_ms = 260;            // Delay between consecutive keypresses
   uint16_t settle_ms  = 380;            // Delay after entering address/digit before reading LEDs
   uint8_t  settle_frames = 5;           // Minimum fresh filtered frames to wait after key sequence
+  uint8_t  hold_frames = 85;            // Frames to hold a key for hold-down commands (~2.7s @ 32ms/frame)
   bool verify_prog_mode = true;         // Verify S1 solid (Address Mode) & S1 blink (Data Mode)
   bool verify_writes = true;            // Re-enter address after writing to verify stored value
   bool preserve_installer_code = true;  // Skip Loc 160 during defaults/CSV write unless unchecked
@@ -66,6 +70,8 @@ struct ProgProgress {
 
 class Z8020Programmer {
  public:
+  static const uint8_t MAX_HISTORY_EVENTS = 128;
+
   void begin(Micron8zBus *bus) {
     bus_ = bus;
     clear_buffers();
@@ -79,6 +85,10 @@ class Z8020Programmer {
     memset(upload_present_, 0x00, sizeof(upload_present_));
     memset(write_mask_, 0x00, sizeof(write_mask_));
     memset(row_state_, ROW_IDLE, sizeof(row_state_));
+    memset(history_zones_, 0x00, sizeof(history_zones_));
+    history_count_ = 0;
+    faults_mask_ = 0;
+    has_faults_ = false;
     upload_row_count_ = 0;
     has_read_data_ = false;
     prog_ = ProgProgress{};
@@ -212,10 +222,183 @@ class Z8020Programmer {
     return true;
   }
 
-  // Abort active job cleanly (exits programming mode via * *)
+  // ---- Non-Programming User / Diagnostic Functions (No Installer Mode) ----
+
+  // Validate 2- to 4-digit User / Master Code
+  static bool valid_user_code(const char *code) {
+    if (code == nullptr) return false;
+    size_t n = strlen(code);
+    if (n < 2 || n > 4) return false;
+    for (size_t i = 0; i < n; i++) {
+      if (code[i] < '0' || code[i] > '9') return false;
+    }
+    return true;
+  }
+
+  // Validate 24-hour HHMM time string (or 9999/2500 when allow_disable is true)
+  static bool valid_hhmm(const char *hhmm, bool allow_disable) {
+    if (hhmm == nullptr || strlen(hhmm) != 4) return false;
+    for (int i = 0; i < 4; i++) {
+      if (hhmm[i] < '0' || hhmm[i] > '9') return false;
+    }
+    if (allow_disable && (strcmp(hhmm, "9999") == 0 || strcmp(hhmm, "2500") == 0)) {
+      return true;
+    }
+    int hh = (hhmm[0] - '0') * 10 + (hhmm[1] - '0');
+    int mm = (hhmm[2] - '0') * 10 + (hhmm[3] - '0');
+    if (hh == 24 && mm == 0) return true;
+    return (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59);
+  }
+
+  // Read Alarm Event History (80#, step back with # up to max_events [1..128], exit with *)
+  bool start_read_history(uint8_t max_events, bool stop_on_empty, char *err, size_t err_sz) {
+    if (!preflight_bus_only_(err, err_sz)) return false;
+    if (max_events == 0) max_events = 16;
+    if (max_events > MAX_HISTORY_EVENTS) max_events = MAX_HISTORY_EVENTS;
+
+    memset(history_zones_, 0x00, sizeof(history_zones_));
+    history_count_ = 0;
+    history_max_ = max_events;
+    history_stop_empty_ = stop_on_empty;
+    history_empty_run_ = 0;
+    history_rev_++;
+
+    init_user_job_(JOB_READ_HISTORY, max_events);
+    snprintf(prog_.message, sizeof(prog_.message), "Reading alarm event history (80#)...");
+
+    seq_len_ = 3;
+    seq_[0] = KEY_8;
+    seq_[1] = KEY_0;
+    seq_[2] = KEY_HASH;
+    start_seq_(cfg.settle_ms + 160U);
+    state_ = ST_HISTORY_WAIT;
+    return true;
+  }
+
+  // Read Panel Status / System Faults (89#, decode 7 fault LEDs, exit with *)
+  bool start_read_faults(char *err, size_t err_sz) {
+    if (!preflight_bus_only_(err, err_sz)) return false;
+
+    init_user_job_(JOB_READ_FAULTS, 1);
+    snprintf(prog_.message, sizeof(prog_.message), "Reading system faults (89#)...");
+
+    seq_len_ = 3;
+    seq_[0] = KEY_8;
+    seq_[1] = KEY_9;
+    seq_[2] = KEY_HASH;
+    start_seq_(cfg.settle_ms + 180U);
+    state_ = ST_FAULTS_WAIT;
+    return true;
+  }
+
+  // Set Panel Clock Time: [Hold-6] <Master Code> # <HHMM> #
+  bool start_set_clock(const char *master_code, const char *hhmm, char *err, size_t err_sz) {
+    if (!preflight_bus_only_(err, err_sz)) return false;
+    if (!valid_user_code(master_code)) {
+      snprintf(err, err_sz, "Master User Code must be 2 to 4 digits (0-9).");
+      return false;
+    }
+    if (!valid_hhmm(hhmm, false)) {
+      snprintf(err, err_sz, "Time must be valid 24-hour HHMM (0000-2359).");
+      return false;
+    }
+    return start_hold_time_cmd_(KEY_6, master_code, hhmm, "Set Panel Clock");
+  }
+
+  // Set Auto-Arming Time: [Hold-7] <Master Code> # <HHMM> # (9999 or 2500 disables)
+  bool start_set_auto_arm(const char *master_code, const char *hhmm, char *err, size_t err_sz) {
+    if (!preflight_bus_only_(err, err_sz)) return false;
+    if (!valid_user_code(master_code)) {
+      snprintf(err, err_sz, "Master User Code must be 2 to 4 digits (0-9).");
+      return false;
+    }
+    if (!valid_hhmm(hhmm, true)) {
+      snprintf(err, err_sz, "Auto-Arm time must be HHMM (0000-2359) or 9999 to disable.");
+      return false;
+    }
+    return start_hold_time_cmd_(KEY_7, master_code, hhmm, "Set Auto-Arm Time");
+  }
+
+  // Abort active dialer call & clear reporting queue: [Hold-0] <Master Code> #
+  bool start_abort_comms(const char *master_code, char *err, size_t err_sz) {
+    if (!preflight_bus_only_(err, err_sz)) return false;
+    if (!valid_user_code(master_code)) {
+      snprintf(err, err_sz, "Master User Code must be 2 to 4 digits (0-9).");
+      return false;
+    }
+    init_user_job_(JOB_USER_SEQ, 1);
+    snprintf(user_label_, sizeof(user_label_), "Abort Comms ([Hold-0] + Master Code #)");
+    snprintf(prog_.message, sizeof(prog_.message), "Sending %s...", user_label_);
+
+    seq_len_ = 0;
+    push_seq_key_(KEY_0, cfg.hold_frames);
+    for (const char *p = master_code; *p != '\0'; p++) {
+      push_seq_key_(char_to_single_key(*p), 2);
+    }
+    push_seq_key_(KEY_HASH, 2);
+    start_seq_custom_(cfg.settle_ms);
+    state_ = ST_USER_SEQ_WAIT;
+    return true;
+  }
+
+  // Send a named non-programming keypad command (smoke_reset, chime_a/b, quick_arm_a/b,
+  // night_inst_a/b, night_del_a/b, arm_disarm with user_code, answer_call 99#)
+  bool start_user_cmd(const char *cmd_name, const char *user_code, char *err, size_t err_sz) {
+    if (!preflight_bus_only_(err, err_sz)) return false;
+    if (cmd_name == nullptr || cmd_name[0] == '\0') {
+      snprintf(err, err_sz, "Missing command name.");
+      return false;
+    }
+
+    const char *keys = nullptr;
+    const char *label = nullptr;
+    if (strcmp(cmd_name, "smoke_reset") == 0)       { keys = "7#";  label = "Smoke Detector Reset (7#)"; }
+    else if (strcmp(cmd_name, "chime_a") == 0)      { keys = "71#"; label = "Toggle Chime Area A (71#)"; }
+    else if (strcmp(cmd_name, "chime_b") == 0)      { keys = "72#"; label = "Toggle Chime Area B (72#)"; }
+    else if (strcmp(cmd_name, "quick_arm_a") == 0)  { keys = "1#";  label = "Quick Arm Area A (1#)"; }
+    else if (strcmp(cmd_name, "quick_arm_b") == 0)  { keys = "2#";  label = "Quick Arm Area B (2#)"; }
+    else if (strcmp(cmd_name, "night_inst_a") == 0) { keys = "81#"; label = "Instant Night Arm Area A (81#)"; }
+    else if (strcmp(cmd_name, "night_inst_b") == 0) { keys = "82#"; label = "Instant Night Arm Area B (82#)"; }
+    else if (strcmp(cmd_name, "night_del_a") == 0)  { keys = "91#"; label = "Delayed Night Arm Area A (91#)"; }
+    else if (strcmp(cmd_name, "night_del_b") == 0)  { keys = "92#"; label = "Delayed Night Arm Area B (92#)"; }
+    else if (strcmp(cmd_name, "answer_call") == 0)  { keys = "99#"; label = "Force Modem Answer (99#)"; }
+    else if (strcmp(cmd_name, "arm_disarm") == 0) {
+      if (!valid_user_code(user_code)) {
+        snprintf(err, err_sz, "User/Master Code must be 2 to 4 digits (0-9).");
+        return false;
+      }
+      init_user_job_(JOB_USER_SEQ, 1);
+      snprintf(user_label_, sizeof(user_label_), "Arm / Disarm (User Code #)");
+      snprintf(prog_.message, sizeof(prog_.message), "Sending %s...", user_label_);
+      seq_len_ = 0;
+      for (const char *p = user_code; *p != '\0'; p++) {
+        push_seq_key_(char_to_single_key(*p), 2);
+      }
+      push_seq_key_(KEY_HASH, 2);
+      start_seq_custom_(cfg.settle_ms);
+      state_ = ST_USER_SEQ_WAIT;
+      return true;
+    } else {
+      snprintf(err, err_sz, "Unknown command '%s'.", cmd_name);
+      return false;
+    }
+
+    init_user_job_(JOB_USER_SEQ, 1);
+    snprintf(user_label_, sizeof(user_label_), "%s", label);
+    snprintf(prog_.message, sizeof(prog_.message), "Sending %s...", user_label_);
+    seq_len_ = 0;
+    for (const char *p = keys; *p != '\0'; p++) {
+      push_seq_key_(char_to_single_key(*p), 2);
+    }
+    start_seq_custom_(cfg.settle_ms);
+    state_ = ST_USER_SEQ_WAIT;
+    return true;
+  }
+
+  // Abort active job cleanly (exits programming mode via * * *, or exits recall/user mode via *)
   void abort() {
     if (!prog_.running) {
-      // Even when idle, allow sending * * to exit programming mode safely
+      // Even when idle, allow sending * * * to exit programming mode safely
       if (bus_ != nullptr) {
         bus_->cancel_tx();
         start_exit_only_();
@@ -223,11 +406,17 @@ class Z8020Programmer {
       return;
     }
     prog_.aborted = true;
-    snprintf(prog_.message, sizeof(prog_.message), "Aborting — exiting programming mode...");
+    bool is_non_prog = (prog_.job == JOB_READ_HISTORY || prog_.job == JOB_READ_FAULTS || prog_.job == JOB_USER_SEQ);
+    snprintf(prog_.message, sizeof(prog_.message),
+             is_non_prog ? "Aborting — returning to standby (*)..." : "Aborting — exiting programming mode...");
     if (bus_ != nullptr) {
       bus_->cancel_tx();
     }
-    begin_exit_prog_();
+    if (is_non_prog) {
+      begin_exit_recall_();
+    } else {
+      begin_exit_prog_();
+    }
   }
 
   // Upload CSV staging helpers (streaming line-by-line without large heap allocs)
@@ -278,11 +467,19 @@ class Z8020Programmer {
       return;
     }
 
-    // Step 1: Drain queued key sequence if any
+    // Step 1: Drain queued key sequence if any (supports per-key hold repeats)
     if (seq_pos_ < seq_len_) {
       uint32_t now = millis();
-      if (!snap.tx_busy && (now - last_key_ms_) >= cfg.key_gap_ms) {
-        if (bus_->send_key(seq_[seq_pos_], 2)) {
+      if (snap.tx_busy) {
+        last_key_ms_ = now;
+        return;
+      }
+      uint16_t required_gap = (prev_key_rep_ > 2 && cfg.key_gap_ms < 550U) ? 550U : cfg.key_gap_ms;
+      if ((now - last_key_ms_) >= required_gap) {
+        uint8_t rep = seq_rep_[seq_pos_];
+        if (rep == 0) rep = 2;
+        if (bus_->send_key(seq_[seq_pos_], rep)) {
+          prev_key_rep_ = rep;
           seq_pos_++;
           last_key_ms_ = now;
           if (seq_pos_ == seq_len_) {
@@ -336,6 +533,15 @@ class Z8020Programmer {
       case ST_VERIFY_DIGIT_WAIT:
         on_verify_digit_settled_(snap);
         break;
+      case ST_HISTORY_WAIT:
+        on_history_step_(snap);
+        break;
+      case ST_FAULTS_WAIT:
+        on_faults_settled_(snap);
+        break;
+      case ST_USER_SEQ_WAIT:
+        on_user_seq_done_(snap);
+        break;
       case ST_EXIT_SEND:
         begin_exit_prog_();
         break;
@@ -359,6 +565,14 @@ class Z8020Programmer {
   bool has_read_data() const { return has_read_data_; }
   bool is_row_in_upload(uint16_t idx) const { return is_bit_set_(upload_present_, idx); }
 
+  // Event history & system faults accessors
+  const uint8_t *history_zones() const { return history_zones_; }
+  uint8_t history_count() const { return history_count_; }
+  uint32_t history_rev() const { return history_rev_; }
+  uint8_t faults_mask() const { return faults_mask_; }
+  bool has_faults() const { return has_faults_; }
+  uint32_t faults_rev() const { return faults_rev_; }
+
   ProgConfig cfg{};
 
  private:
@@ -372,6 +586,9 @@ class Z8020Programmer {
     ST_WRITE_LED_STEP,
     ST_VERIFY_GOTO_WAIT,
     ST_VERIFY_DIGIT_WAIT,
+    ST_HISTORY_WAIT,
+    ST_FAULTS_WAIT,
+    ST_USER_SEQ_WAIT,
     ST_EXIT_SEND,
     ST_EXIT_WAIT
   };
@@ -383,13 +600,9 @@ class Z8020Programmer {
     bm[idx >> 3] |= static_cast<uint8_t>(1U << (idx & 7));
   }
 
-  bool preflight_(const char *admin_code, char *err, size_t err_sz) {
+  bool preflight_bus_only_(char *err, size_t err_sz) {
     if (prog_.running) {
       snprintf(err, err_sz, "Another operation is already running.");
-      return false;
-    }
-    if (!valid_admin_code(admin_code)) {
-      snprintf(err, err_sz, "Administrator password must be exactly 4 digits (0-9).");
       return false;
     }
     if (bus_ == nullptr) {
@@ -405,6 +618,53 @@ class Z8020Programmer {
       snprintf(err, err_sz, "Expected 24-bit 8-zone panel (detected %u-bit frames).", snap.detected_bits);
       return false;
     }
+    return true;
+  }
+
+  bool preflight_(const char *admin_code, char *err, size_t err_sz) {
+    if (!preflight_bus_only_(err, err_sz)) return false;
+    if (!valid_admin_code(admin_code)) {
+      snprintf(err, err_sz, "Administrator password must be exactly 4 digits (0-9).");
+      return false;
+    }
+    return true;
+  }
+
+  void init_user_job_(JobType job, uint16_t total) {
+    prog_ = ProgProgress{};
+    prog_.job = job;
+    prog_.running = true;
+    prog_.total_items = total;
+    prog_.table_rev = ++rev_counter_;
+    exit_only_ = false;
+  }
+
+  void push_seq_key_(uint8_t key, uint8_t repeat) {
+    if (seq_len_ < sizeof(seq_)) {
+      seq_[seq_len_] = key;
+      seq_rep_[seq_len_] = repeat;
+      seq_len_++;
+    }
+  }
+
+  bool start_hold_time_cmd_(uint8_t hold_key, const char *master_code, const char *hhmm, const char *label) {
+    init_user_job_(JOB_USER_SEQ, 1);
+    snprintf(user_label_, sizeof(user_label_), "%s (%c%c:%c%c)",
+             label, hhmm[0], hhmm[1], hhmm[2], hhmm[3]);
+    snprintf(prog_.message, sizeof(prog_.message), "Holding key & sending %s...", user_label_);
+
+    seq_len_ = 0;
+    push_seq_key_(hold_key, cfg.hold_frames);
+    for (const char *p = master_code; *p != '\0'; p++) {
+      push_seq_key_(char_to_single_key(*p), 2);
+    }
+    push_seq_key_(KEY_HASH, 2);
+    for (int i = 0; i < 4; i++) {
+      push_seq_key_(char_to_single_key(hhmm[i]), 2);
+    }
+    push_seq_key_(KEY_HASH, 2);
+    start_seq_custom_(cfg.settle_ms);
+    state_ = ST_USER_SEQ_WAIT;
     return true;
   }
 
@@ -438,7 +698,15 @@ class Z8020Programmer {
   }
 
   void start_seq_(uint16_t settle_ms) {
+    for (uint8_t i = 0; i < seq_len_; i++) {
+      seq_rep_[i] = 2;
+    }
+    start_seq_custom_(settle_ms);
+  }
+
+  void start_seq_custom_(uint16_t settle_ms) {
     seq_pos_ = 0;
+    prev_key_rep_ = 2;
     waiting_settle_ = true;
     settle_wait_ms_ = settle_ms;
     last_key_ms_ = millis() - cfg.key_gap_ms; // Send first key immediately
@@ -799,6 +1067,73 @@ class Z8020Programmer {
     }
   }
 
+  void on_history_step_(const BusSnapshot &snap) {
+    // In 80# recall mode, alarmed zones flash on Zone LEDs 1..8
+    uint8_t zones = extract_zone_leds(snap.blinking_status | snap.solid_status);
+    if (history_count_ < MAX_HISTORY_EVENTS) {
+      history_zones_[history_count_++] = zones;
+    }
+    prog_.completed_items = history_count_;
+    prog_.count_read = history_count_;
+    history_rev_++;
+
+    if (zones == 0x00) {
+      history_empty_run_++;
+    } else {
+      history_empty_run_ = 0;
+    }
+
+    bool done_reading = (history_count_ >= history_max_) ||
+                        (history_stop_empty_ && history_empty_run_ >= 3);
+    if (done_reading) {
+      // Trim trailing empty slots if stopped early on empty run
+      if (history_stop_empty_) {
+        while (history_count_ > 0 && history_zones_[history_count_ - 1] == 0x00) {
+          history_count_--;
+        }
+        prog_.count_read = history_count_;
+        history_rev_++;
+      }
+      begin_exit_recall_();
+      return;
+    }
+
+    snprintf(prog_.message, sizeof(prog_.message),
+             "Reading alarm event history (%u / %u)...", history_count_, history_max_);
+    seq_len_ = 1;
+    seq_[0] = KEY_HASH;
+    start_seq_(cfg.settle_ms + 100U);
+    state_ = ST_HISTORY_WAIT;
+  }
+
+  void on_faults_settled_(const BusSnapshot &snap) {
+    // In 89# Panel Status Recall, flashing Zone LEDs 1..7 indicate active system faults
+    uint8_t zones = extract_zone_leds(snap.blinking_status | snap.solid_status);
+    faults_mask_ = static_cast<uint8_t>(zones & 0x7FU);
+    has_faults_ = true;
+    faults_rev_++;
+    prog_.completed_items = 1;
+    prog_.count_read = 1;
+    begin_exit_recall_();
+  }
+
+  void on_user_seq_done_(const BusSnapshot &) {
+    state_ = ST_IDLE;
+    prog_.running = false;
+    prog_.done = true;
+    prog_.completed_items = 1;
+    prog_.table_rev = ++rev_counter_;
+    snprintf(prog_.message, sizeof(prog_.message), "Sent: %s", user_label_);
+  }
+
+  void begin_exit_recall_() {
+    // Any key except # exits 80# / 89# recall back to Standby
+    seq_len_ = 1;
+    seq_[0] = KEY_STAR;
+    start_seq_(cfg.settle_ms);
+    state_ = ST_EXIT_WAIT;
+  }
+
   void begin_exit_prog_() {
     // 1st * exits Data Mode -> Address Mode; 2nd & 3rd * exit Programming Mode -> Standby
     // (If already in Address Mode, the 3rd * in Standby is a harmless no-op)
@@ -814,7 +1149,7 @@ class Z8020Programmer {
     state_ = ST_IDLE;
     if (exit_only_) {
       exit_only_ = false;
-      snprintf(prog_.message, sizeof(prog_.message), "Sent * * (exit programming mode)");
+      snprintf(prog_.message, sizeof(prog_.message), "Sent * * * (exit programming mode)");
       return;
     }
     prog_.running = false;
@@ -827,6 +1162,17 @@ class Z8020Programmer {
       snprintf(prog_.message, sizeof(prog_.message),
                "Read complete: %u settings read (%u errors). Ready to download CSV.",
                prog_.count_read, prog_.count_errors);
+    } else if (prog_.job == JOB_READ_HISTORY) {
+      snprintf(prog_.message, sizeof(prog_.message),
+               "Alarm history read complete: %u event(s) captured.", history_count_);
+    } else if (prog_.job == JOB_READ_FAULTS) {
+      if (faults_mask_ == 0) {
+        snprintf(prog_.message, sizeof(prog_.message),
+                 "System status (89#): All OK — no active system faults.");
+      } else {
+        snprintf(prog_.message, sizeof(prog_.message),
+                 "System status (89#): Fault flags detected (mask 0x%02x).", faults_mask_);
+      }
     } else if (prog_.job == JOB_PROBE_READ || prog_.job == JOB_PROBE_WRITE) {
       snprintf(prog_.message, sizeof(prog_.message), "%s", prog_.probe_result);
     } else {
@@ -855,6 +1201,7 @@ class Z8020Programmer {
   uint32_t rev_counter_ = 0;
 
   char admin_code_[5]{};
+  char user_label_[80]{};
   uint16_t next_idx_ = 0;
   uint16_t cur_idx_ = 0;
   uint16_t probe_idx_ = 0;
@@ -871,16 +1218,29 @@ class Z8020Programmer {
   uint8_t verify_digit_idx_ = 0;
   bool verify_ok_ = true;
 
-  uint8_t seq_[16]{};
+  uint8_t seq_[20]{};
+  uint8_t seq_rep_[20]{};
   uint8_t seq_len_ = 0;
   uint8_t seq_pos_ = 0;
+  uint8_t prev_key_rep_ = 2;
   uint32_t last_key_ms_ = 0;
   bool waiting_settle_ = false;
   uint16_t settle_wait_ms_ = 380;
   uint32_t settle_start_ms_ = 0;
   uint32_t settle_start_frames_ = 0;
 
-  // Compact static RAM buffers (~1.4 KB total!)
+  // Event history (80#) & system faults (89#) state
+  uint8_t history_zones_[MAX_HISTORY_EVENTS]{};
+  uint8_t history_count_ = 0;
+  uint8_t history_max_ = 20;
+  bool history_stop_empty_ = true;
+  uint8_t history_empty_run_ = 0;
+  uint32_t history_rev_ = 0;
+  uint8_t faults_mask_ = 0;
+  bool has_faults_ = false;
+  uint32_t faults_rev_ = 0;
+
+  // Compact static RAM buffers (~1.5 KB total!)
   uint8_t current_buf_[Z8020_BUF_SIZE]{};
   uint8_t raw_leds_buf_[Z8020_BUF_SIZE]{};
   uint8_t target_buf_[Z8020_BUF_SIZE]{};

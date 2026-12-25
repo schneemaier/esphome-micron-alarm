@@ -38,7 +38,7 @@ h2{margin:0 0 10px;font-size:15px;color:#f8fafc;display:flex;align-items:center;
 @keyframes bl{0%,100%{opacity:1}50%{opacity:.35}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 label.chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#cbd5e1;cursor:pointer;user-select:none}
-input[type=text],input[type=password],input[type=number]{background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:7px 10px;font:14px monospace}
+input[type=text],input[type=password],input[type=number],input[type=time]{background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:7px 10px;font:14px monospace}
 input:focus{outline:none;border-color:var(--acc)}
 .pwbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pwbox input{width:130px;font-size:16px;letter-spacing:4px;text-align:center}
@@ -75,6 +75,15 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
 .msg{padding:8px 10px;border-radius:6px;background:#0f172a;border:1px solid var(--bd);font-family:monospace;font-size:12.5px;margin-top:8px;word-break:break-word}
 .msg.err{border-color:#ef4444;color:#fca5a5}.msg.ok{border-color:#22c55e;color:#86efac}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
+.sechdr{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin:14px 0 8px;display:flex;align-items:center;gap:8px}
+.sechdr::after{content:"";flex:1;height:1px;background:var(--bd)}
+.histlist{max-height:175px;overflow:auto;border:1px solid var(--bd);border-radius:6px;background:#0b1220;padding:6px 8px;margin-top:8px;font:12px/1.55 monospace}
+.hrow{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid #1e293b}
+.hrow:last-child{border-bottom:none}
+.fgrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hr{border:none;border-top:1px solid var(--bd);margin:10px 0}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.qgrid button{justify-content:center;width:100%}
 </style>
 </head>
 <body>
@@ -84,7 +93,7 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
     <span id="busPill" class="pill err"><span class="dot"></span>Bus Disconnected</span>
     <span id="jobPill" class="pill">Idle</span>
   </h1>
-  <div class="sub">Standalone ESP8266 backup, factory default reset &amp; CSV programming tool for Micron SCORPION Z8020C / Z6020C / Z4120C (24-bit bus on D1/D2/D5).</div>
+  <div class="sub">Standalone ESP8266 control, diagnostics, backup &amp; CSV programming tool for Micron SCORPION Z8020C / Z6020C / Z4120C (24-bit bus on D1/D2/D5).</div>
 
   <div class="busbar">
     <div class="leds">
@@ -105,10 +114,109 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
     </div>
   </div>
 
+  <!-- Live Progress (shared by both User Utilities and Installer Programming jobs) -->
+  <div class="card">
+    <h2>
+      <span>Operation Progress</span>
+      <div class="row">
+        <span id="progCount" style="font:600 13px monospace;color:var(--acc)">0 / 0</span>
+        <button type="button" class="danger sm" onclick="abortJob()">STOP / Exit</button>
+      </div>
+    </h2>
+    <div class="pbar"><div id="pFill" class="pfill"></div></div>
+    <div class="stats">
+      <span>Read: <b id="cRead">0</b></span>
+      <span>Written: <b id="cWr">0</b></span>
+      <span>Verified: <b id="cVer">0</b></span>
+      <span>Unchanged: <b id="cUnch">0</b></span>
+      <span>Skipped: <b id="cSkip">0</b></span>
+      <span>Errors: <b id="cErr" style="color:#fca5a5">0</b></span>
+    </div>
+    <div id="statusMsg" class="msg">Idle — ready when 8-zone bus is connected.</div>
+  </div>
+
+  <!-- ===================== NON-PROGRAMMING MODE SECTION ===================== -->
+  <div class="sechdr">Panel Utilities (No Programming Mode Required)</div>
+
+  <div class="grid">
+    <!-- Event History & System Faults -->
+    <div class="card" style="margin-bottom:0">
+      <h2>
+        <span>Alarm Event History (80#) &amp; Faults (89#)</span>
+        <span id="histCount" class="pill">0 events</span>
+      </h2>
+      <div class="row">
+        <label style="font-size:12px">Max: <input id="histMax" type="number" min="1" max="128" value="20" style="width:62px;padding:4px 6px;font-size:12px"></label>
+        <label class="chk"><input type="checkbox" id="histStopEmpty" checked> Stop on empty</label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="pri sm needbus" onclick="readHistory()">Read Event History (80#)</button>
+        <a id="btnHistDl" class="btn sm" href="/history.csv" download="micron_8zone_history.csv" style="pointer-events:none;opacity:.42">Download History CSV</a>
+      </div>
+      <div id="histBox" class="histlist"><span style="color:var(--mut)">No history read yet. Panel stores up to 128 alarm events (newest first).</span></div>
+      <hr class="hr">
+      <div class="row">
+        <button class="sm needbus" onclick="readFaults()">Check System Faults (89#)</button>
+        <span id="faultMaskTxt" style="font:12px monospace;color:var(--mut)"></span>
+      </div>
+      <div id="faultBox" class="fgrid"><span style="font-size:12px;color:var(--mut)">Click Check System Faults to read LEDs 1–7.</span></div>
+    </div>
+
+    <!-- Clock, Auto-Arm & Master User Commands -->
+    <div class="card" style="margin-bottom:0">
+      <h2>
+        <span>Clock, Auto-Arm &amp; Master Commands</span>
+        <span id="upwStatus" class="pill warn">2–4 digit User Code</span>
+      </h2>
+      <div class="row" style="margin-bottom:8px">
+        <label for="userPw" style="font-size:12.5px;font-weight:600">Master / User Code:</label>
+        <input id="userPw" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" style="width:96px;text-align:center;letter-spacing:3px;padding:5px 8px">
+        <button type="button" class="sm" onclick="toggleUpw()">Show</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <label style="font-size:12px">Clock (24h): <input id="clkTime" type="time" style="padding:4px 7px;font-size:13px"></label>
+        <button type="button" class="sm" onclick="syncBrowserTime()">Now</button>
+        <button type="button" class="pri sm needuser" onclick="setClock()">Set Clock (Hold-6)</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <label style="font-size:12px">Auto-Arm: <input id="armTime" type="time" value="23:00" style="padding:4px 7px;font-size:13px"></label>
+        <button type="button" class="ok sm needuser" onclick="setAutoArm(false)">Set (Hold-7)</button>
+        <button type="button" class="sm needuser" onclick="setAutoArm(true)">Disable (9999)</button>
+      </div>
+      <hr class="hr">
+      <div class="row">
+        <button type="button" class="warn sm needuser" onclick="abortComms()">Abort Dialer (Hold-0)</button>
+        <button type="button" class="pri sm needuser" onclick="sendUserCmd('arm_disarm','Send Arm / Disarm with your User/Master Code?')">Arm / Disarm (Code #)</button>
+      </div>
+      <div class="note">Clock (<code>Hold-6</code>), Auto-Arm (<code>Hold-7</code>), and Abort Dialer (<code>Hold-0</code>) require the panel to be <b>disarmed</b> and use your <b>Master User Code</b> (not the Installer Code).</div>
+    </div>
+
+    <!-- Quick Standby Controls -->
+    <div class="card" style="margin-bottom:0">
+      <h2><span>Quick Standby Controls (No Code)</span></h2>
+      <div class="qgrid">
+        <button type="button" class="sm needbus" onclick="sendUserCmd('smoke_reset')">Smoke Reset (7#)</button>
+        <button type="button" class="sm needbus" onclick="sendUserCmd('answer_call','Force panel to answer phone line (99#)?')">Force Answer (99#)</button>
+        <button type="button" class="sm needbus" onclick="sendUserCmd('chime_a')">Toggle Chime A (71#)</button>
+        <button type="button" class="sm needbus" onclick="sendUserCmd('chime_b')">Toggle Chime B (72#)</button>
+        <button type="button" class="warn sm needbus" onclick="sendUserCmd('quick_arm_a','Quick-Arm Area A (1#)?')">Quick Arm A (1#)</button>
+        <button type="button" class="warn sm needbus" onclick="sendUserCmd('quick_arm_b','Quick-Arm Area B (2#)?')">Quick Arm B (2#)</button>
+        <button type="button" class="sm needbus" onclick="sendUserCmd('night_inst_a','Instant Night Arm Area A (81#)?')">Night Inst A (81#)</button>
+        <button type="button" class="sm needbus" onclick="sendUserCmd('night_inst_b','Instant Night Arm Area B (82#)?')">Night Inst B (82#)</button>
+        <button type="button" class="sm needbus" onclick="sendUserCmd('night_del_a','Delayed Night Arm Area A (91#)?')">Night Del A (91#)</button>
+        <button type="button" class="sm needbus" onclick="sendUserCmd('night_del_b','Delayed Night Arm Area B (92#)?')">Night Del B (92#)</button>
+      </div>
+      <div class="note">Standard Z8020C standby shortcuts (availability of quick-arm / chime depends on panel config). Panic/Fire/Medical keys are intentionally omitted.</div>
+    </div>
+  </div>
+
+  <!-- ===================== INSTALLER PROGRAMMING SECTION ===================== -->
+  <div class="sechdr">Installer Programming Mode (Settings Backup, Defaults &amp; CSV)</div>
+
   <!-- Administrator Password & Safety Controls -->
   <div class="card">
     <h2>
-      <span>1. Administrator Password (Required)</span>
+      <span>1. Administrator Password (Required for Settings Read / Write)</span>
       <span id="pwStatus" class="pill warn">Enter 4-digit Installer Code</span>
     </h2>
     <div class="pwbox">
@@ -118,7 +226,7 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
       <label class="chk"><input type="checkbox" id="cKeep160" checked onchange="saveCfg()"> Preserve Installer Code (skip Loc 160 on write)</label>
       <label class="chk"><input type="checkbox" id="cVwr" checked onchange="saveCfg()"> Verify after write</label>
       <label class="chk"><input type="checkbox" id="cFast0" checked onchange="saveCfg()"> Fast Phone List (stop after 2 empty digits)</label>
-      <button type="button" class="danger sm" style="margin-left:auto" onclick="abortJob()">STOP / Exit Prog (* *)</button>
+      <button type="button" class="danger sm" style="margin-left:auto" onclick="abortJob()">STOP / Exit Prog (* * *)</button>
     </div>
     <div class="note">Panel factory installer code is <code>0000</code> unless changed at Location 160. Ensure the alarm panel is <b>disarmed</b> before starting.</div>
   </div>
@@ -162,24 +270,6 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
     </div>
   </div>
 
-  <!-- Live Progress -->
-  <div class="card">
-    <h2>
-      <span>Operation Progress</span>
-      <span id="progCount" style="font:600 13px monospace;color:var(--acc)">0 / 0</span>
-    </h2>
-    <div class="pbar"><div id="pFill" class="pfill"></div></div>
-    <div class="stats">
-      <span>Read: <b id="cRead">0</b></span>
-      <span>Written: <b id="cWr">0</b></span>
-      <span>Verified: <b id="cVer">0</b></span>
-      <span>Unchanged: <b id="cUnch">0</b></span>
-      <span>Skipped: <b id="cSkip">0</b></span>
-      <span>Errors: <b id="cErr" style="color:#fca5a5">0</b></span>
-    </div>
-    <div id="statusMsg" class="msg">Idle — enter the 4-digit Administrator Password above to begin.</div>
-  </div>
-
   <!-- Live Settings Table -->
   <div class="card">
     <h2>
@@ -216,6 +306,7 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
         <div class="row" style="margin-top:10px">
           <label>Key gap (ms): <input id="cfgGap" type="number" min="140" max="800" value="260" style="width:74px"></label>
           <label>Settle (ms): <input id="cfgSettle" type="number" min="200" max="1200" value="380" style="width:74px"></label>
+          <label>Hold frames: <input id="cfgHold" type="number" min="40" max="150" value="85" style="width:68px" title="Frames to hold key for Hold-6/7/0 (~32ms per frame, 85 ≈ 2.7s)"></label>
           <label class="chk"><input type="checkbox" id="cVprog" checked> Verify S1 Prog Mode LED</label>
           <label class="chk"><input type="checkbox" id="cAllow410"> Allow clearing Loc 410 LED 3 (lockout risk!)</label>
           <button class="sm ok" onclick="saveCfg()">Save Settings</button>
@@ -239,12 +330,30 @@ details summary{cursor:pointer;font-weight:600;color:#cbd5e1;user-select:none}
 
 <script>
 const ST_TXT=['-','BUSY','READ','SAME','WRITTEN','VERIFIED','SKIPPED','ERROR'];
-let rows=[], lastRev=-1, cfgLoaded=false, isRunning=false, busReady=false, hasCsv=false;
+const FAULT_NAMES=[
+  'LED 1: Panic / Fire / Med',
+  'LED 2: Low / Faulty Battery',
+  'LED 3: AC Mains Failure',
+  'LED 4: Comms / Dialer Error',
+  'LED 5: Phone Line Fault',
+  'LED 6: Aux Power Overload',
+  'LED 7: Siren Output Fault'
+];
+let rows=[], hist=[], lastRev=-1, lastHistRev=-1, cfgLoaded=false, isRunning=false, busReady=false, hasCsv=false;
 
 function $(id){return document.getElementById(id);}
 function pw(){return $('adminPw').value.trim();}
 function pwOk(){return /^\d{4}$/.test(pw());}
 function togglePw(){const i=$('adminPw');i.type=i.type==='password'?'text':'password';}
+function upw(){return $('userPw').value.trim();}
+function upwOk(){return /^\d{2,4}$/.test(upw());}
+function toggleUpw(){const i=$('userPw');i.type=i.type==='password'?'text':'password';}
+
+function syncBrowserTime(){
+  const d=new Date();
+  $('clkTime').value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+syncBrowserTime();
 
 function updateButtons(){
   const ok=pwOk();
@@ -256,8 +365,16 @@ function updateButtons(){
     if(b.classList.contains('needcsv') && !hasCsv) dis=true;
     b.disabled=dis;
   });
+
+  const uok=upwOk();
+  const ups=$('upwStatus');
+  if(uok){ups.className='pill ok';ups.textContent='User Code Ready';}
+  else{ups.className='pill warn';ups.textContent='2–4 digit User Code';}
+  document.querySelectorAll('.needbus').forEach(b=>{b.disabled = isRunning || !busReady;});
+  document.querySelectorAll('.needuser').forEach(b=>{b.disabled = !uok || isRunning || !busReady;});
 }
 $('adminPw').addEventListener('input', updateButtons);
+$('userPw').addEventListener('input', updateButtons);
 
 async function post(url, params){
   const body = new URLSearchParams(params);
@@ -297,6 +414,57 @@ async function abortJob(){
   poll();
 }
 
+async function readHistory(){
+  const maxEv = $('histMax').value || '20';
+  const stopE = $('histStopEmpty').checked ? '1' : '0';
+  const res = await post('/api/read_history',{max:maxEv,stop_empty:stopE});
+  if(!res.ok) alert(res.error||'Failed to start history read');
+  poll();
+}
+
+async function readFaults(){
+  const res = await post('/api/read_faults',{});
+  if(!res.ok) alert(res.error||'Failed to read system faults');
+  poll();
+}
+
+async function setClock(){
+  if(!upwOk()) return;
+  const t = ($('clkTime').value || '').replace(':','');
+  if(!/^\d{4}$/.test(t)){alert('Select a valid 24-hour time (HH:MM).');return;}
+  const res = await post('/api/set_clock',{code:upw(),hhmm:t});
+  if(!res.ok) alert(res.error||'Failed to set clock');
+  poll();
+}
+
+async function setAutoArm(disable){
+  if(!upwOk()) return;
+  const t = disable ? '9999' : ($('armTime').value || '').replace(':','');
+  if(!disable && !/^\d{4}$/.test(t)){alert('Select a valid 24-hour auto-arm time.');return;}
+  const res = await post('/api/set_auto_arm',{code:upw(),hhmm:t});
+  if(!res.ok) alert(res.error||'Failed to set auto-arm time');
+  poll();
+}
+
+async function abortComms(){
+  if(!upwOk()) return;
+  const res = await post('/api/abort_comms',{code:upw()});
+  if(!res.ok) alert(res.error||'Failed to abort comms');
+  poll();
+}
+
+async function sendUserCmd(cmd, confirmMsg){
+  if(confirmMsg && !confirm(confirmMsg)) return;
+  const params = {cmd};
+  if(cmd === 'arm_disarm'){
+    if(!upwOk()) return;
+    params.code = upw();
+  }
+  const res = await post('/api/user_cmd', params);
+  if(!res.ok) alert(res.error||'Failed to send command');
+  poll();
+}
+
 async function probeRead(){
   const res = await post('/api/probe_read',{admin:pw(),addr:$('prAddr').value});
   if(!res.ok) alert(res.error||'Probe failed');
@@ -313,7 +481,7 @@ async function probeWrite(){
 
 async function saveCfg(){
   await post('/api/config',{
-    gap:$('cfgGap').value, settle:$('cfgSettle').value,
+    gap:$('cfgGap').value, settle:$('cfgSettle').value, hold:$('cfgHold').value,
     vprog:$('cVprog').checked?'1':'0', vwr:$('cVwr').checked?'1':'0',
     keep160:$('cKeep160').checked?'1':'0', fast0:$('cFast0').checked?'1':'0',
     nodial:$('cNoDial').checked?'1':'0', allow410:$('cAllow410').checked?'1':'0',
@@ -354,6 +522,52 @@ function setLed(id, solid, blk){
   const el=$(id);
   el.classList.toggle('on', solid && !blk);
   el.classList.toggle('blk', blk);
+}
+
+function fmtZones(mask){
+  const zs=[];
+  for(let b=0;b<8;b++) if(mask&(1<<b)) zs.push(String(b+1));
+  return zs.length ? ('Zones '+zs.join(', ')) : '(empty)';
+}
+
+function renderHistory(){
+  $('histCount').textContent = hist.length + ' event' + (hist.length===1?'':'s');
+  const dl = $('btnHistDl');
+  if(hist.length > 0){dl.style.pointerEvents='auto';dl.style.opacity='1';}
+  else{dl.style.pointerEvents='none';dl.style.opacity='.42';}
+  if(!hist.length){
+    $('histBox').innerHTML='<span style="color:var(--mut)">No alarm events captured yet.</span>';
+    return;
+  }
+  let h='';
+  for(const e of hist){
+    const idx=e[0], m=e[1];
+    h += '<div class="hrow"><span><b>#'+idx+'</b>'+(idx===1?' (newest)':'')+': '+fmtZones(m)+'</span><span style="color:var(--mut)">0x'+m.toString(16).padStart(2,'0')+'</span></div>';
+  }
+  $('histBox').innerHTML = h;
+}
+
+async function fetchHistory(){
+  try{
+    const r = await fetch('/api/history');
+    hist = await r.json();
+    renderHistory();
+  }catch(e){}
+}
+
+function renderFaults(has, mask){
+  const fb=$('faultBox');
+  if(!has) return;
+  $('faultMaskTxt').textContent='Mask: 0x'+mask.toString(16).padStart(2,'0');
+  if(mask===0){
+    fb.innerHTML='<span class="pill ok">All OK — No active system faults</span>';
+    return;
+  }
+  let h='';
+  for(let b=0;b<7;b++){
+    if(mask&(1<<b)) h+='<span class="pill err">'+FAULT_NAMES[b]+'</span>';
+  }
+  fb.innerHTML=h;
 }
 
 function renderTable(){
@@ -419,7 +633,13 @@ async function poll(){
     isRunning = j.run;
     hasCsv = j.up_n > 0;
     const jp=$('jobPill');
-    if(j.run){jp.className='pill info';jp.textContent='Running (Addr '+j.addr+')';}
+    if(j.run){
+      jp.className='pill info';
+      if(j.type===6) jp.textContent='Reading History';
+      else if(j.type===7) jp.textContent='Reading Faults';
+      else if(j.type===8) jp.textContent='Sending Cmd';
+      else jp.textContent='Running (Addr '+j.addr+')';
+    }
     else if(j.err){jp.className='pill err';jp.textContent='Error';}
     else if(j.done){jp.className='pill ok';jp.textContent='Complete';}
     else{jp.className='pill';jp.textContent='Idle';}
@@ -449,9 +669,11 @@ async function poll(){
     else if(j.has_read){dl.style.pointerEvents='auto';dl.style.opacity='.75';}
     else{dl.style.pointerEvents='none';dl.style.opacity='.42';}
 
+    if(d.flt) renderFaults(d.flt.has, d.flt.mask);
+
     if(!cfgLoaded){
       cfgLoaded=true;
-      $('cfgGap').value=c.gap; $('cfgSettle').value=c.settle;
+      $('cfgGap').value=c.gap; $('cfgSettle').value=c.settle; $('cfgHold').value=c.hold;
       $('cVprog').checked=c.vprog; $('cVwr').checked=c.vwr;
       $('cKeep160').checked=c.keep160; $('cFast0').checked=c.fast0;
       $('cNoDial').checked=c.nodial; $('cAllow410').checked=c.allow410;
@@ -468,6 +690,10 @@ async function poll(){
     if(j.rev !== lastRev){
       lastRev = j.rev;
       fetchRows();
+    }
+    if(d.hist && d.hist.rev !== lastHistRev){
+      lastHistRev = d.hist.rev;
+      fetchHistory();
     }
   }catch(e){}
 }

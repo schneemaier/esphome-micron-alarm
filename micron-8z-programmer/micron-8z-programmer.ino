@@ -122,7 +122,7 @@ static void handle_status() {
   json_escape(j.message, msg_esc, sizeof(msg_esc));
   json_escape(j.probe_result, probe_esc, sizeof(probe_esc));
 
-  char out[1024];
+  char out[1280];
   snprintf(out, sizeof(out),
            "{\"bus\":{\"conn\":%s,\"bits\":%u,\"raw\":%u,\"solid\":%u,\"blink\":%u,"
            "\"cmd\":%u,\"sniff\":%u,\"pkts\":%lu,\"gl\":%lu,\"sent\":%lu},"
@@ -130,7 +130,9 @@ static void handle_status() {
            "\"idx\":%u,\"done_n\":%u,\"total\":%u,\"addr\":%u,\"dig\":%u,\"digs\":%u,"
            "\"read_n\":%u,\"wr_n\":%u,\"unch_n\":%u,\"ver_n\":%u,\"skip_n\":%u,\"err_n\":%u,"
            "\"rev\":%lu,\"has_read\":%s,\"up_n\":%u,\"msg\":\"%s\",\"probe\":\"%s\"},"
-           "\"cfg\":{\"gap\":%u,\"settle\":%u,\"vprog\":%s,\"vwr\":%s,\"keep160\":%s,"
+           "\"hist\":{\"n\":%u,\"rev\":%lu},"
+           "\"flt\":{\"has\":%s,\"mask\":%u,\"rev\":%lu},"
+           "\"cfg\":{\"gap\":%u,\"settle\":%u,\"hold\":%u,\"vprog\":%s,\"vwr\":%s,\"keep160\":%s,"
            "\"fast0\":%s,\"nodial\":%s,\"allow410\":%s,\"c_er\":%u,\"c_a\":%u,\"c_b\":%u,\"c_c\":%u,"
            "\"c_d\":%u,\"c_e\":%u,\"c_f\":%u}}",
            b.connected ? "true" : "false",
@@ -165,8 +167,14 @@ static void handle_status() {
            programmer.upload_row_count(),
            msg_esc,
            probe_esc,
+           programmer.history_count(),
+           static_cast<unsigned long>(programmer.history_rev()),
+           programmer.has_faults() ? "true" : "false",
+           programmer.faults_mask(),
+           static_cast<unsigned long>(programmer.faults_rev()),
            c.key_gap_ms,
            c.settle_ms,
+           c.hold_frames,
            c.verify_prog_mode ? "true" : "false",
            c.verify_writes ? "true" : "false",
            c.preserve_installer_code ? "true" : "false",
@@ -441,6 +449,98 @@ static void handle_probe_write() {
   send_json_ok(ok, err);
 }
 
+static void handle_history() {
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "application/json", "");
+  server.sendContent("[");
+
+  const uint8_t *hz = programmer.history_zones();
+  uint8_t n = programmer.history_count();
+  char chunk[24];
+  for (uint8_t i = 0; i < n; i++) {
+    snprintf(chunk, sizeof(chunk), "%s[%u,%u]", (i > 0 ? "," : ""),
+             static_cast<unsigned>(i + 1), static_cast<unsigned>(hz[i]));
+    server.sendContent(chunk);
+  }
+  server.sendContent("]");
+  server.sendContent("");
+}
+
+static void handle_history_csv() {
+  server.sendHeader("Content-Disposition", "attachment; filename=\"micron_8zone_history.csv\"");
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/csv; charset=utf-8", "");
+  server.sendContent("event_number,zones,raw_mask\r\n");
+
+  const uint8_t *hz = programmer.history_zones();
+  uint8_t n = programmer.history_count();
+  char line[64];
+  char zbuf[32];
+  for (uint8_t i = 0; i < n; i++) {
+    uint8_t m = hz[i];
+    size_t pos = 0;
+    zbuf[0] = '\0';
+    for (uint8_t b = 0; b < 8; b++) {
+      if ((m & (1U << b)) != 0) {
+        if (pos > 0 && pos + 2 < sizeof(zbuf)) zbuf[pos++] = ' ';
+        if (pos + 2 < sizeof(zbuf)) zbuf[pos++] = static_cast<char>('1' + b);
+      }
+    }
+    zbuf[pos] = '\0';
+    snprintf(line, sizeof(line), "%u,\"%s\",0x%02x\r\n",
+             static_cast<unsigned>(i + 1), zbuf, static_cast<unsigned>(m));
+    server.sendContent(line);
+  }
+  server.sendContent("");
+}
+
+static void handle_read_history() {
+  char err[128]{};
+  int max_ev = server.hasArg("max") ? server.arg("max").toInt() : 20;
+  if (max_ev < 1) max_ev = 1;
+  if (max_ev > Z8020Programmer::MAX_HISTORY_EVENTS) max_ev = Z8020Programmer::MAX_HISTORY_EVENTS;
+  bool stop_empty = (server.arg("stop_empty") != "0");
+  bool ok = programmer.start_read_history(static_cast<uint8_t>(max_ev), stop_empty, err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
+static void handle_read_faults() {
+  char err[128]{};
+  bool ok = programmer.start_read_faults(err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
+static void handle_set_clock() {
+  char err[128]{};
+  String code = server.arg("code");
+  String hhmm = server.arg("hhmm");
+  bool ok = programmer.start_set_clock(code.c_str(), hhmm.c_str(), err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
+static void handle_set_auto_arm() {
+  char err[128]{};
+  String code = server.arg("code");
+  String hhmm = server.arg("hhmm");
+  bool ok = programmer.start_set_auto_arm(code.c_str(), hhmm.c_str(), err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
+static void handle_abort_comms() {
+  char err[128]{};
+  String code = server.arg("code");
+  bool ok = programmer.start_abort_comms(code.c_str(), err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
+static void handle_user_cmd() {
+  char err[128]{};
+  String cmd = server.arg("cmd");
+  String code = server.arg("code");
+  bool ok = programmer.start_user_cmd(cmd.c_str(), code.c_str(), err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
 static void handle_abort() {
   programmer.abort();
   send_json_ok(true);
@@ -455,6 +555,10 @@ static void handle_config() {
   if (server.hasArg("settle")) {
     int v = server.arg("settle").toInt();
     if (v >= 180 && v <= 1500) c.settle_ms = static_cast<uint16_t>(v);
+  }
+  if (server.hasArg("hold")) {
+    int v = server.arg("hold").toInt();
+    if (v >= 40 && v <= 150) c.hold_frames = static_cast<uint8_t>(v);
   }
   if (server.hasArg("vprog"))    c.verify_prog_mode        = (server.arg("vprog") == "1");
   if (server.hasArg("vwr"))      c.verify_writes           = (server.arg("vwr") == "1");
@@ -536,14 +640,22 @@ void setup() {
   server.on("/",                   HTTP_GET,  handle_root);
   server.on("/api/status",         HTTP_GET,  handle_status);
   server.on("/api/rows",           HTTP_GET,  handle_rows);
+  server.on("/api/history",        HTTP_GET,  handle_history);
   server.on("/export.csv",         HTTP_GET,  handle_export_csv);
   server.on("/defaults.csv",       HTTP_GET,  handle_defaults_csv);
+  server.on("/history.csv",        HTTP_GET,  handle_history_csv);
   server.on("/api/upload_csv",     HTTP_POST, handle_upload_done, handle_upload_chunk);
   server.on("/api/read_all",       HTTP_POST, handle_read_all);
   server.on("/api/write_defaults", HTTP_POST, handle_write_defaults);
   server.on("/api/write_csv",      HTTP_POST, handle_write_csv);
   server.on("/api/probe_read",     HTTP_POST, handle_probe_read);
   server.on("/api/probe_write",    HTTP_POST, handle_probe_write);
+  server.on("/api/read_history",   HTTP_POST, handle_read_history);
+  server.on("/api/read_faults",    HTTP_POST, handle_read_faults);
+  server.on("/api/set_clock",      HTTP_POST, handle_set_clock);
+  server.on("/api/set_auto_arm",   HTTP_POST, handle_set_auto_arm);
+  server.on("/api/abort_comms",    HTTP_POST, handle_abort_comms);
+  server.on("/api/user_cmd",       HTTP_POST, handle_user_cmd);
   server.on("/api/abort",          HTTP_POST, handle_abort);
   server.on("/api/config",         HTTP_POST, handle_config);
   server.on("/api/send_key",       HTTP_POST, handle_send_key);

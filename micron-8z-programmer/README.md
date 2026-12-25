@@ -3,6 +3,17 @@
 Standalone **Arduino ESP8266** firmware (no ESPHome, no third-party libraries, fits in **1 MB or 4 MB flash**) with an offline Web UI to **read, export to CSV, factory-reset, and write settings** on the **8-zone Micron SCORPION** alarm panel (`Z8020C` / `Z6020C` / `Z4120C`) directly over the 4-wire keypad bus.
 
 ## Features
+
+### Panel Utilities (No Programming Mode Required)
+Available directly from the Web UI without entering Installer Programming Mode:
+- **Alarm Event History (`80#`) & CSV Export:** Reads up to 128 stored alarm events (newest first) by stepping through the panel's recall memory (`80#`, then `#`, exiting with `*`), displays triggered zones live, stops automatically after 3 consecutive empty slots (configurable), and provides a **Download History CSV** (`micron_8zone_history.csv`) button.
+- **System Status / Faults Recall (`89#`):** Reads and decodes all 7 Z8020C system fault LEDs (`LED 1` Panic/Fire/Med, `LED 2` Battery, `LED 3` AC Mains, `LED 4` Comms/Dialer, `LED 5` Phone Line, `LED 6` Aux Overload, `LED 7` Siren Fault) and exits cleanly with `*`.
+- **Set Panel Clock (`[Hold-6] <Master Code> # <HHMM> #`):** Sets the 24-hour panel clock using your Master User Code, with a one-click **Now** button to fill your browser's current local time.
+- **Set / Disable Auto-Arm Time (`[Hold-7] <Master Code> # <HHMM> #`):** Programs daily auto-arming time or disables it (`9999`).
+- **Abort Active Dialer / Clear Reporting Queue (`[Hold-0] <Master Code> #`):** Stops an active dialer call attempt and clears queued reports.
+- **Quick Standby Controls:** Arm/Disarm (`<User Code> #`), Smoke Detector Reset (`7#`), Toggle Chime Area A/B (`71#` / `72#`), Quick Arm Area A/B (`1#` / `2#`), Instant Night Arm Area A/B (`81#` / `82#`), Delayed Night Arm Area A/B (`91#` / `92#`), and Force Modem Answer (`99#`). *(Panic/Fire/Medical triggers are intentionally omitted for safety.)*
+
+### Installer Programming Mode (Settings Backup, Defaults & CSV)
 - **Administrator Password Required:** Every Read, Write, Default Reset, and Probe action requires the 4-digit Installer / Programming Code (`Programozói kód`, Location `160`, factory default `0000`) entered in the Web UI, and verifies that the panel actually enters Programming Address Mode (`S1` solid) before touching any location.
 - **Read All 178 Settings & Export CSV:** Reads all programmable Z8020C locations (`0`–`482`, skipping reserved/spare slots), streams each decoded setting and raw LED bitmask live to the Web UI table as it is read, and unlocks a **Download CSV** button (`micron_8zone_settings.csv`).
 - **Write Built-in Factory Defaults:** Resets every Z8020C setting to the manual's factory defaults using read-before-write diffing (only modifies locations that differ) and optional readback verification.
@@ -13,8 +24,8 @@ Standalone **Arduino ESP8266** firmware (no ESPHome, no third-party libraries, f
   - **Preserve Installer Code (`Loc 160`)** enabled by default during writes/resets so you don't accidentally overwrite your admin code.
   - **Disable Phone Dialer (`Loc 361`)** enabled by default on factory defaults / omitted CSV rows — erases Call Attempts (`Loc 361`, manual default `8`) so the dialer relay does not click repeatedly after an alarm or disarm when no phone line is connected.
   - **Emergency Programming Lockout Guard (`Loc 410` LED 3)** prevents clearing the `1+3` power-up recovery flag unless explicitly enabled in Advanced settings.
-  - **STOP / Exit Prog (`* * *`)** button aborts any active job and exits programming mode cleanly back to standby.
-- **Diagnostics & Calibration:** Live Zone 1–8 / S1 / AC / S2 / BAT LED monitor, **Single-Address Probe Read/Write**, live physical keypad sniffer, and editable hex scan codes for two-key combos (`1+3` Erase and `*+1`..`*+5` Hex `B`–`F`).
+  - **STOP / Exit** button aborts any active job and exits recall (`*`) or programming mode (`* * *`) cleanly back to standby.
+- **Diagnostics & Calibration:** Live Zone 1–8 / S1 / AC / S2 / BAT LED monitor, **Single-Address Probe Read/Write**, live physical keypad sniffer, adjustable hold-down duration (`Hold frames`, default `85` ≈ 2.7 s), and editable hex scan codes for two-key combos (`1+3` Erase and `*+1`..`*+5` Hex `B`–`F`).
 
 ---
 
