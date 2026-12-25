@@ -34,7 +34,7 @@ static constexpr uint16_t LAST_BIT_HOLD_US     = 50;    // Hold DATA valid 50 us
 struct BusConfig {
   bool tx_enabled = true;
   uint8_t frame_bits = 40;              // 24 (8-zone) or 40 (16-zone)
-  uint8_t sf_mode = SF_AUTO_SHARED;     // SubframeMode (40-bit mode only)
+  uint8_t sf_mode = SF_AUTO_4SF;        // SubframeMode (40-bit mode only; default: independent 4-SF)
   uint8_t blink_half_cycles = 2;        // 24-bit: frames per half-period; 40-bit: 4-SF cycles per half-period
 
   // Wire-order payload words:

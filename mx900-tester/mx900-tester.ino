@@ -127,36 +127,50 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <style>
 :root{--bg:#0f172a;--card:#1e293b;--bd:#334155;--tx:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--on:#22c55e;--blk:#f59e0b;--err:#ef4444}
 *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-body{margin:0;background:var(--bg);color:var(--tx);padding:12px;max-width:1040px;margin-inline:auto}
+body{margin:0;background:var(--bg);color:var(--tx);padding:12px;max-width:1060px;margin-inline:auto}
 h1{font-size:1.25rem;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .badge{font-size:.78rem;padding:3px 9px;border-radius:99px;background:#1e3a5f;color:var(--acc);border:1px solid #0284c7}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sp{justify-content:space-between}
-button{background:#334155;color:var(--tx);border:1px solid #475569;border-radius:7px;padding:7px 12px;cursor:pointer;font-size:.86rem;font-weight:600}
+button{background:#334155;color:var(--tx);border:1px solid #475569;border-radius:7px;padding:7px 11px;cursor:pointer;font-size:.84rem;font-weight:600;touch-action:manipulation}
 button:hover{filter:brightness(1.15)}
+button.sm{padding:4px 8px;font-size:.76rem}
 button.act{background:#0284c7;border-color:#38bdf8}
 button.ok{background:#15803d;border-color:#22c55e}
 button.warn{background:#b45309;border-color:#f59e0b}
 button.danger{background:#991b1b;border-color:#ef4444}
-input,select{background:#0f172a;color:var(--tx);border:1px solid #475569;border-radius:6px;padding:6px 8px;font-size:.86rem}
-input.hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;width:120px}
+input,select{background:#0f172a;color:var(--tx);border:1px solid #475569;border-radius:6px;padding:6px 8px;font-size:.84rem}
+input.hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;width:112px}
 .byte-grp{margin-top:10px}
-.byte-hdr{font-size:.82rem;color:var(--mut);margin-bottom:5px;display:flex;justify-content:space-between}
+.byte-hdr{font-size:.8rem;color:var(--mut);margin-bottom:5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .bits{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
 @media(max-width:680px){.bits{grid-template-columns:repeat(4,1fr)}}
-.bit{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;border-radius:7px;border:1px solid #475569;background:#0f172a;cursor:pointer;user-select:none;min-height:56px;text-align:center;transition:background .1s}
-.bit .bn{font-size:.68rem;color:var(--mut);font-family:monospace}
-.bit .bl{font-size:.78rem;font-weight:700;margin-top:2px;line-height:1.15}
-.bit .bs{font-size:.65rem;margin-top:2px;opacity:.85}
+.bit{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 4px;border-radius:7px;border:1px solid #475569;background:#0f172a;cursor:pointer;user-select:none;min-height:66px;text-align:center;touch-action:manipulation;transition:background .08s,border-color .08s}
+.bit:hover:not(.locked){border-color:var(--acc)}
+.bit:active:not(.locked){transform:scale(.97)}
+.bit .bn{font-size:.66rem;color:var(--mut);font-family:monospace}
+.bit .bl{font-size:.76rem;font-weight:700;margin-top:2px;line-height:1.15}
+.bit .bs{font-size:.64rem;margin-top:2px;opacity:.9;font-weight:600}
 .bit.st1{background:#14532d;border-color:var(--on);color:#dcfce7}
 .bit.st2{background:#78350f;border-color:var(--blk);color:#fef3c7}
-.bit.locked{opacity:.45;border-style:dashed}
+.bit.st3{background:#1e3a5f;border-color:#38bdf8;color:#e0f2fe}
+.bit.locked{opacity:.42;border-style:dashed;cursor:not-allowed}
+.sfdots{display:flex;gap:3px;margin-top:4px}
+.sfd{width:15px;height:14px;border-radius:3px;font:700 9px/14px monospace;text-align:center;background:#1e293b;color:#64748b;border:1px solid #334155}
+.sfd.on{background:#16a34a;border-color:#4ade80;color:#fff}
+.sfd.blk{background:#d97706;border-color:#fbbf24;color:#fff}
+.sfd.sel{outline:1px solid #38bdf8}
+.sfgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+@media(max-width:740px){.sfgrid{grid-template-columns:repeat(2,1fr)}}
+.sfcard{background:#0f172a;border:1.5px solid #334155;border-radius:8px;padding:7px 8px;display:flex;flex-direction:column;gap:4px;cursor:pointer;user-select:none}
+.sfcard.sel{border-color:#38bdf8;background:#0c243a}
+.sfcard .sft{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:.78rem;font-weight:700}
+.sfcard .sfh{font:11.5px monospace;color:var(--mut)}
 .rx-box{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 .rx-big{font-family:monospace;font-size:1.35rem;font-weight:700;color:var(--acc);background:#0f172a;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);min-width:190px;text-align:center}
 .log{font-family:monospace;font-size:.78rem;color:#cbd5e1;max-height:76px;overflow-y:auto;background:#0f172a;padding:6px 8px;border-radius:6px;border:1px solid var(--bd);flex:1;min-width:220px}
 .mut{color:var(--mut);font-size:.8rem}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 details summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:.9rem}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px}
 label.fld{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--mut)}
@@ -202,27 +216,48 @@ label.fld{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(
     <div class="row">
       <input id="hexSolid" class="hex" placeholder="Solid hex">
       <input id="hexBlink" class="hex" placeholder="Blink hex">
-      <button onclick="applyHex()">Apply Hex</button>
-      <button onclick="clearBits()">Clear</button>
-      <button onclick="allOn()">All ON</button>
+      <button class="sm" onclick="applyHex()">Apply Hex</button>
+      <button class="sm" onclick="clearSelected()">Clear Sel</button>
+      <button class="sm" id="btnClrAll" onclick="clearAll()">Clear All 4</button>
+      <button class="sm" onclick="allOn()">All ON</button>
     </div>
   </div>
 
   <div id="sfBar" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
     <div class="row sp">
       <div class="row">
-        <span class="mut">40-bit Subframes (byte[2] &amp; 0xC0):</span>
-        <button id="sfm0" onclick="setSfMode(0)">Auto (Mirror All)</button>
-        <button id="sfm1" onclick="setSfMode(1)">Auto (Edit 4 SFs)</button>
-        <button id="sfm2" onclick="setSfMode(2)">Manual Raw 32b</button>
+        <span class="mut">40-bit Subframe Mode:</span>
+        <button class="sm" id="sfm1" onclick="setSfMode(1)">Auto 4-SF (Per-Subframe)</button>
+        <button class="sm" id="sfm2" onclick="setSfMode(2)">Manual Raw 32b</button>
+      </div>
+      <div class="row" id="sfQuick">
+        <button class="sm" onclick="selectSfs([0,1,2,3])">All 4</button>
+        <button class="sm" onclick="selectSfs([0])">Only SF0</button>
+        <button class="sm" onclick="selectSfs([1])">Only SF1</button>
+        <button class="sm" onclick="selectSfs([2])">Only SF2</button>
+        <button class="sm" onclick="selectSfs([3])">Only SF3</button>
+        <button class="sm" onclick="copyToAll()" title="Copy first selected subframe to all 4 subframes">Copy &rarr; All 4</button>
       </div>
     </div>
-    <div class="tabs" id="sfTabs" style="display:none">
-      <button id="sft0" onclick="selSf(0)">SF0: Part B (10 / 0x80)</button>
-      <button id="sft1" onclick="selSf(1)">SF1: Part C (01 / 0x40)</button>
-      <button id="sft2" onclick="selSf(2)">SF2: Part D (11 / 0xC0)</button>
-      <button id="sft3" onclick="selSf(3)">SF3: Part A (00 / 0x00)</button>
+    <div class="sfgrid" id="sfCards">
+      <div class="sfcard sel" id="sfc0" onclick="toggleSfSel(0,event)">
+        <div class="sft"><span><input type="checkbox" id="sfck0" checked onclick="event.stopPropagation();toggleSfSel(0)"> SF0: 10 (0x80) Part B</span><button class="sm" onclick="event.stopPropagation();selectSfs([0])">Solo</button></div>
+        <div class="sfh" id="sfh0">S:00200000 B:00000000</div>
+      </div>
+      <div class="sfcard sel" id="sfc1" onclick="toggleSfSel(1,event)">
+        <div class="sft"><span><input type="checkbox" id="sfck1" checked onclick="event.stopPropagation();toggleSfSel(1)"> SF1: 01 (0x40) Part C</span><button class="sm" onclick="event.stopPropagation();selectSfs([1])">Solo</button></div>
+        <div class="sfh" id="sfh1">S:00200000 B:00000000</div>
+      </div>
+      <div class="sfcard sel" id="sfc2" onclick="toggleSfSel(2,event)">
+        <div class="sft"><span><input type="checkbox" id="sfck2" checked onclick="event.stopPropagation();toggleSfSel(2)"> SF2: 11 (0xC0) Part D</span><button class="sm" onclick="event.stopPropagation();selectSfs([2])">Solo</button></div>
+        <div class="sfh" id="sfh2">S:00200000 B:00000000</div>
+      </div>
+      <div class="sfcard sel" id="sfc3" onclick="toggleSfSel(3,event)">
+        <div class="sft"><span><input type="checkbox" id="sfck3" checked onclick="event.stopPropagation();toggleSfSel(3)"> SF3: 00 (0x00) Part A</span><button class="sm" onclick="event.stopPropagation();selectSfs([3])">Solo</button></div>
+        <div class="sfh" id="sfh3">S:00200000 B:00000000</div>
+      </div>
     </div>
+    <div class="mut" style="margin-top:6px" id="sfHint">Checked subframes receive bit clicks, Hex Apply, Clear &amp; Bit-Walker. Mini <b>0 1 2 3</b> dots on each bit show state per subframe.</div>
   </div>
 
   <div id="bitGrid"></div>
@@ -275,41 +310,132 @@ const L24 = [
   {name:'Byte 2 (bits 7..0)',  shift:0, labels:['Beep 3','Zone A','Zone 6','Zone 5','Zone 4','Zone 3','Zone 2','Zone 1']}
 ];
 const L40 = [
-  {name:'Byte 1 (bits 31..24 — Status / Partitions / Beep?)', shift:24, labels:['B1.7','B1.6','B1.5','B1.4','B1.3 (Alm)','B1.2 (Alm)','B1.1 (Alm)','B1.0 (Alm)']},
-  {name:'Byte 2 (bits 23..16 — Subframe + Icons)',            shift:16, labels:['SF1 (0x80)','SF0 (0x40)','AC/Power','B2.4','Fault !','B2.2 (Alm)','B2.1','B2.0']},
-  {name:'Byte 3 (bits 15..8 — Zones 1..8 MSB-first)',         shift:8,  labels:['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5','Zone 6','Zone 7','Zone 8']},
-  {name:'Byte 4 (bits 7..0 — Zones 9..16 MSB-first)',         shift:0,  labels:['Zone 9','Zone 10','Zone 11','Zone 12','Zone 13','Zone 14','Zone 15','Zone 16']}
+  {name:'Byte 1 (bits 31..24 — Status / Beep / Alarm?)', shift:24, labels:['B1.7','B1.6','B1.5','B1.4','B1.3 (Alm)','B1.2 (Alm)','B1.1 (Alm)','B1.0 (Alm)']},
+  {name:'Byte 2 (bits 23..16 — Subframe + Icons)',       shift:16, labels:['SF1 (0x80)','SF0 (0x40)','AC/Power','B2.4','Fault !','Armed/Lock','B2.1','B2.0']},
+  {name:'Byte 3 (bits 15..8 — Zones 1..8 MSB-first)',    shift:8,  labels:['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5','Zone 6','Zone 7','Zone 8']},
+  {name:'Byte 4 (bits 7..0 — Zones 9..16 MSB-first)',    shift:0,  labels:['Zone 9','Zone 10','Zone 11','Zone 12','Zone 13','Zone 14','Zone 15','Zone 16']}
 ];
 
 let st = null;
-let editSf = 0;
+let selSf = [true, true, true, true];
+let builtMode = -1;
 let walkIdx = -1;
 let walkTimer = null;
 let timingLoaded = false;
 
-function hexPad(v, n){ return ((v>>>0).toString(16).toUpperCase()).padStart(n,'0'); }
+// Serialized HTTP queue — prevents poll() and rapid clicks from ever colliding or dropping clicks
+let cfgInFlight = false;
+let pendingCfg = null;
+let pollInFlight = false;
+let pollTimer = null;
+let localRev = 0;
 
-async function postCfg(obj){
-  const body = new URLSearchParams(obj).toString();
-  await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
-  await poll(true);
+function hexPad(v, n){ return ((v>>>0).toString(16).toUpperCase()).padStart(n,'0'); }
+function activeSfs(){
+  if(!st || st.bits!==40 || st.sf_mode===2) return [0];
+  const out = [];
+  for(let i=0;i<4;i++) if(selSf[i]) out.push(i);
+  return out.length ? out : [0];
 }
 
-async function poll(force){
+function schedulePoll(ms){
+  if(pollTimer) clearTimeout(pollTimer);
+  pollTimer = setTimeout(()=>poll(false), ms);
+}
+
+function postCfg(obj){
+  localRev++;
+  if(!pendingCfg) pendingCfg = Object.assign({}, obj);
+  else Object.assign(pendingCfg, obj);
+  if(!cfgInFlight) flushCfg();
+}
+
+async function flushCfg(){
+  if(cfgInFlight || !pendingCfg) return;
+  cfgInFlight = true;
+  if(pollTimer){ clearTimeout(pollTimer); pollTimer = null; }
   try{
-    const r = await fetch('/api/state');
-    st = await r.json();
-    render(force);
+    while(pendingCfg){
+      const batch = pendingCfg;
+      pendingCfg = null;
+      const revBefore = localRev;
+      const body = new URLSearchParams(batch).toString();
+      const r = await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+      const srv = await r.json();
+      // Only overwrite local state if no newer optimistic click arrived while this POST was in flight
+      if(!pendingCfg && revBefore === localRev){
+        st = srv;
+        render(true);
+      }
+    }
   }catch(e){
     document.getElementById('hdrStat').textContent='Offline';
+  }finally{
+    cfgInFlight = false;
+    schedulePoll(650);
   }
 }
 
-function curIdx(){ return (st.bits===40 && st.sf_mode===1) ? editSf : 0; }
+async function poll(force){
+  if(cfgInFlight || pendingCfg || pollInFlight){
+    schedulePoll(400);
+    return;
+  }
+  pollInFlight = true;
+  const revBefore = localRev;
+  try{
+    const r = await fetch('/api/state');
+    const srv = await r.json();
+    if(!cfgInFlight && !pendingCfg && revBefore === localRev){
+      st = srv;
+      render(force);
+    }
+  }catch(e){
+    document.getElementById('hdrStat').textContent='Offline';
+  }finally{
+    pollInFlight = false;
+    schedulePoll(650);
+  }
+}
+
+// Build bit-grid DOM ONCE per mode (24 vs 40) so clicks are NEVER lost to innerHTML rebuilds!
+function ensureBitGrid(is40){
+  const mode = is40 ? 40 : 24;
+  if(builtMode === mode) return;
+  builtMode = mode;
+  const defs = is40 ? L40 : L24;
+  let html = '';
+  for(let gi=0; gi<defs.length; gi++){
+    const g = defs[gi];
+    html += '<div class="byte-grp"><div class="byte-hdr"><span>'+g.name+'</span><span id="bh_'+gi+'"></span></div><div class="bits">';
+    for(let k=0;k<8;k++){
+      const bitPos = g.shift + (7-k);
+      html += '<div class="bit" id="bt_'+bitPos+'" onclick="toggleBit('+bitPos+')">'
+            + '<div class="bn">b'+bitPos+' (0x'+hexPad(1<<(7-k),2)+')</div>'
+            + '<div class="bl">'+g.labels[k]+'</div>'
+            + '<div class="bs" id="bs_'+bitPos+'">OFF</div>';
+      if(is40){
+        html += '<div class="sfdots" id="sfd_'+bitPos+'">'
+              + '<span class="sfd" id="d_'+bitPos+'_0">0</span>'
+              + '<span class="sfd" id="d_'+bitPos+'_1">1</span>'
+              + '<span class="sfd" id="d_'+bitPos+'_2">2</span>'
+              + '<span class="sfd" id="d_'+bitPos+'_3">3</span>'
+              + '</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div></div>';
+  }
+  document.getElementById('bitGrid').innerHTML = html;
+}
 
 function render(force){
   if(!st) return;
   const is40 = st.bits===40;
+  // Treat legacy sf_mode=0 (mirror) cleanly as 4-SF on UI display
+  const sfMode = st.sf_mode;
+  const isManual = is40 && sfMode===2;
+
   document.getElementById('hdrStat').textContent = (is40?'40-bit 16-Zone':'24-bit 8-Zone') + (st.tx?' • TX':' • PAUSED');
   document.getElementById('m24').className = !is40?'act':'';
   document.getElementById('m40').className = is40?'act':'';
@@ -327,39 +453,87 @@ function render(force){
     : 'Raw current byte: 0x'+hexPad(st.rx_raw,2)+' — press a key on MX-900';
 
   document.getElementById('sfBar').style.display = is40 ? 'block' : 'none';
-  for(let i=0;i<3;i++) document.getElementById('sfm'+i).className = (st.sf_mode===i)?'act':'';
-  document.getElementById('sfTabs').style.display = (is40 && st.sf_mode===1)?'flex':'none';
-  for(let i=0;i<4;i++) document.getElementById('sft'+i).className = (editSf===i)?'act':'';
+  document.getElementById('btnClrAll').style.display = (is40 && !isManual) ? '' : 'none';
+  document.getElementById('sfm1').className = 'sm' + (!isManual ? ' act' : '');
+  document.getElementById('sfm2').className = 'sm' + (isManual ? ' act' : '');
+  document.getElementById('sfCards').style.display = (is40 && !isManual) ? 'grid' : 'none';
+  document.getElementById('sfQuick').style.display = (is40 && !isManual) ? 'flex' : 'none';
+  document.getElementById('sfHint').style.display = (is40 && !isManual) ? 'block' : 'none';
 
-  const idx = curIdx();
-  const sVal = parseInt(st.solid[idx],16)>>>0;
-  const bVal = parseInt(st.blink[idx],16)>>>0;
+  const sArr = [0,1,2,3].map(i=>parseInt(st.solid[sfMode===0?0:i],16)>>>0);
+  const bArr = [0,1,2,3].map(i=>parseInt(st.blink[sfMode===0?0:i],16)>>>0);
+
+  if(is40 && !isManual){
+    for(let i=0;i<4;i++){
+      document.getElementById('sfc'+i).className = 'sfcard' + (selSf[i] ? ' sel' : '');
+      document.getElementById('sfck'+i).checked = selSf[i];
+      document.getElementById('sfh'+i).textContent = 'S:'+hexPad(sArr[i],8)+' B:'+hexPad(bArr[i],8);
+    }
+  }
+
+  const sfs = activeSfs();
+  const refSf = sfs[0];
   const digits = is40 ? 8 : 4;
-  if(force || document.activeElement.id!=='hexSolid') document.getElementById('hexSolid').value = hexPad(sVal,digits);
-  if(force || document.activeElement.id!=='hexBlink') document.getElementById('hexBlink').value = hexPad(bVal,digits);
+  if(force || document.activeElement.id!=='hexSolid') document.getElementById('hexSolid').value = hexPad(sArr[refSf],digits);
+  if(force || document.activeElement.id!=='hexBlink') document.getElementById('hexBlink').value = hexPad(bArr[refSf],digits);
+
+  ensureBitGrid(is40);
 
   const defs = is40 ? L40 : L24;
-  let html = '';
-  for(const g of defs){
-    const bSolid = (sVal >>> g.shift) & 0xFF;
-    const bBlink = (bVal >>> g.shift) & 0xFF;
-    html += '<div class="byte-grp"><div class="byte-hdr"><span>'+g.name+'</span><span>Solid: 0x'+hexPad(bSolid,2)+' | Blink: 0x'+hexPad(bBlink,2)+'</span></div><div class="bits">';
+  for(let gi=0; gi<defs.length; gi++){
+    const g = defs[gi];
+    const bSolid = (sArr[refSf] >>> g.shift) & 0xFF;
+    const bBlink = (bArr[refSf] >>> g.shift) & 0xFF;
+    const hdrPrefix = (is40 && !isManual) ? ('SF'+refSf+' ') : '';
+    document.getElementById('bh_'+gi).textContent = hdrPrefix+'Solid: 0x'+hexPad(bSolid,2)+' | Blink: 0x'+hexPad(bBlink,2);
+
     for(let k=0;k<8;k++){
       const bitPos = g.shift + (7-k);
       const mask = (1 << bitPos) >>> 0;
-      const isB = (bVal & mask) !== 0;
-      const isS = !isB && ((sVal & mask) !== 0);
-      const cls = isB ? 'st2' : (isS ? 'st1' : '');
-      const locked = is40 && st.sf_mode!==2 && (bitPos===23 || bitPos===22);
-      const stTxt = locked ? 'AUTO SF' : (isB ? 'BLINK' : (isS ? 'ON' : 'OFF'));
-      html += '<div class="bit '+cls+(locked?' locked':'')+'" onclick="toggleBit('+bitPos+','+(locked?1:0)+')">'
-            + '<div class="bn">b'+bitPos+' (0x'+hexPad(1<<(7-k),2)+')</div>'
-            + '<div class="bl">'+g.labels[k]+'</div>'
-            + '<div class="bs">'+stTxt+'</div></div>';
+      const locked = is40 && !isManual && (bitPos===23 || bitPos===22);
+
+      // Compute aggregate state across selected subframes
+      let nOn = 0, nBlk = 0;
+      for(const si of sfs){
+        if((bArr[si] & mask) !== 0) nBlk++;
+        else if((sArr[si] & mask) !== 0) nOn++;
+      }
+      let cls = 'bit';
+      let stTxt = 'OFF';
+      if(locked){
+        cls += ' locked';
+        stTxt = 'AUTO SF';
+      } else if(nBlk === sfs.length){
+        cls += ' st2';
+        stTxt = 'BLINK';
+      } else if(nOn === sfs.length){
+        cls += ' st1';
+        stTxt = 'ON';
+      } else if(nOn > 0 || nBlk > 0){
+        cls += ' st3';
+        stTxt = 'MIXED';
+      }
+
+      const tile = document.getElementById('bt_'+bitPos);
+      if(tile.className !== cls) tile.className = cls;
+      const bs = document.getElementById('bs_'+bitPos);
+      if(bs.textContent !== stTxt) bs.textContent = stTxt;
+
+      if(is40){
+        const dots = document.getElementById('sfd_'+bitPos);
+        dots.style.display = isManual ? 'none' : 'flex';
+        if(!isManual){
+          for(let i=0;i<4;i++){
+            const dEl = document.getElementById('d_'+bitPos+'_'+i);
+            const isB = (bArr[i] & mask) !== 0;
+            const isS = !isB && ((sArr[i] & mask) !== 0);
+            const dc = 'sfd' + (isB ? ' blk' : (isS ? ' on' : '')) + (selSf[i] ? ' sel' : '');
+            if(dEl.className !== dc) dEl.className = dc;
+          }
+        }
+      }
     }
-    html += '</div></div>';
   }
-  document.getElementById('bitGrid').innerHTML = html;
 
   renderPresets(is40);
 
@@ -381,75 +555,168 @@ function renderPresets(is40){
   if(el.dataset.mode === String(is40)) return;
   el.dataset.mode = String(is40);
   const list = is40 ? [
-    ['Standby (.lac)',      ()=>postCfg({bits:40,sf_mode:0,s0:'00200000',b0:'00000000'})],
+    ['Standby (.lac)',       ()=>postCfg({bits:40,sf_mode:1,s0:'00200000',s1:'00200000',s2:'00200000',s3:'00200000',b0:'0',b1:'0',b2:'0',b3:'0'})],
     ['Standby Z5+Z15 (.lac)',()=>postCfg({bits:40,sf_mode:1,s0:'00200000',s1:'00200000',s2:'00200000',s3:'00200802',b0:'0',b1:'0',b2:'0',b3:'0'})],
-    ['Alarming 4-SF (.lac)',()=>postCfg({bits:40,sf_mode:1,s0:'0824F000',s1:'082401E0',s2:'0824001C',s3:'08240E03',b0:'07000000',b1:'07000000',b2:'07000000',b3:'07000000'})],
-    ['Prog Address (.lac)', ()=>postCfg({bits:40,sf_mode:0,s0:'00000000',b0:'00000000'})],
-    ['Prog Addr 400 (.lac)',()=>postCfg({bits:40,sf_mode:0,s0:'0008F000',b0:'00000000'})],
-    ['All 16 Zones ON',     ()=>postCfg({bits:40,sf_mode:0,s0:'0020FFFF',b0:'00000000'})]
+    ['Armed A+B+C+D',        ()=>postCfg({bits:40,sf_mode:1,s0:'00240000',s1:'00240000',s2:'00240000',s3:'00240000',b0:'0',b1:'0',b2:'0',b3:'0'})],
+    ['Alarming 4-SF (.lac)', ()=>postCfg({bits:40,sf_mode:1,s0:'0824F000',s1:'082401E0',s2:'0824001C',s3:'08240E03',b0:'07000000',b1:'07000000',b2:'07000000',b3:'07000000'})],
+    ['Prog Address (.lac)',  ()=>postCfg({bits:40,sf_mode:1,s0:'0',s1:'0',s2:'0',s3:'0',b0:'0',b1:'0',b2:'0',b3:'0'})],
+    ['Prog Addr 400 (.lac)', ()=>postCfg({bits:40,sf_mode:1,s0:'0008F000',s1:'0008F000',s2:'0008F000',s3:'0008F000',b0:'0',b1:'0',b2:'0',b3:'0'})],
+    ['All 16 Zones ON',      ()=>postCfg({bits:40,sf_mode:1,s0:'0020FFFF',s1:'0020FFFF',s2:'0020FFFF',s3:'0020FFFF',b0:'0',b1:'0',b2:'0',b3:'0'})]
   ] : [
-    ['Standby (Mains M)',   ()=>postCfg({bits:24,s0:'2000',b0:'0000'})],
-    ['Armed A + B',         ()=>postCfg({bits:24,s0:'6040',b0:'0000'})],
-    ['Night Armed',         ()=>postCfg({bits:24,s0:'2400',b0:'0000'})],
-    ['All Zones 1–8 ON',    ()=>postCfg({bits:24,s0:'233F',b0:'0000'})],
-    ['Zones 1–8 Blink',     ()=>postCfg({bits:24,s0:'2000',b0:'033F'})],
-    ['Battery + Beep 3',    ()=>postCfg({bits:24,s0:'3080',b0:'0000'})]
+    ['Standby (Mains M)',    ()=>postCfg({bits:24,s0:'2000',b0:'0000'})],
+    ['Armed A + B',          ()=>postCfg({bits:24,s0:'6040',b0:'0000'})],
+    ['Night Armed',          ()=>postCfg({bits:24,s0:'2400',b0:'0000'})],
+    ['All Zones 1–8 ON',     ()=>postCfg({bits:24,s0:'233F',b0:'0000'})],
+    ['Zones 1–8 Blink',      ()=>postCfg({bits:24,s0:'2000',b0:'033F'})],
+    ['Battery + Beep 3',     ()=>postCfg({bits:24,s0:'3080',b0:'0000'})]
   ];
   el.innerHTML = '';
   for(const [lbl,fn] of list){
     const b = document.createElement('button');
+    b.className = 'sm';
     b.textContent = lbl;
     b.onclick = fn;
     el.appendChild(b);
   }
 }
 
+function selectSfs(arr){
+  selSf = [false,false,false,false];
+  for(const i of arr) selSf[i] = true;
+  render(true);
+}
+function toggleSfSel(i, ev){
+  if(ev && ev.target && ev.target.tagName === 'BUTTON') return;
+  const next = !selSf[i];
+  // Prevent deselecting the last remaining subframe
+  const cnt = selSf.filter(Boolean).length;
+  if(!next && cnt <= 1){ render(true); return; }
+  selSf[i] = next;
+  render(true);
+}
+function copyToAll(){
+  if(!st) return;
+  const src = activeSfs()[0];
+  const s = st.solid[src], b = st.blink[src];
+  for(let i=0;i<4;i++){ st.solid[i]=s; st.blink[i]=b; }
+  st.sf_mode = 1;
+  render(true);
+  postCfg({sf_mode:1,s0:s,s1:s,s2:s,s3:s,b0:b,b1:b,b2:b,b3:b});
+}
+
 function setMode(bits){
   stopWalk();
   document.getElementById('baseHex').value = (bits===40)?'00200000':'2000';
   const gap = (bits===40)?4460:20000;
-  postCfg({bits, gap_us: gap});
+  postCfg({bits, sf_mode:1, gap_us: gap});
 }
-function toggleTx(){ postCfg({tx: st.tx?0:1}); }
-function setRxHw(div){ postCfg({di_inv: div?1:0}); }
+function toggleTx(){ if(!st) return; st.tx = st.tx?0:1; render(false); postCfg({tx: st.tx}); }
+function setRxHw(div){ if(!st) return; st.di_inv = div?1:0; render(false); postCfg({di_inv: st.di_inv}); }
 function clearRx(){ postCfg({clear_rx:1}); }
-function setSfMode(m){ postCfg({sf_mode:m}); }
-function selSf(i){ editSf=i; render(true); }
+function setSfMode(m){
+  if(!st) return;
+  st.sf_mode = m;
+  render(true);
+  postCfg({sf_mode:m});
+}
 
-function toggleBit(pos, locked){
-  if(locked) return;
-  const idx = curIdx();
-  let s = parseInt(st.solid[idx],16)>>>0;
-  let b = parseInt(st.blink[idx],16)>>>0;
+function toggleBit(pos){
+  if(!st) return;
+  const is40 = st.bits===40;
+  const isManual = is40 && st.sf_mode===2;
+  if(is40 && !isManual && (pos===23 || pos===22)) return;
+
+  const sfs = activeSfs();
   const m = (1 << pos) >>> 0;
-  if(b & m){ b &= ~m; s &= ~m; }
-  else if(s & m){ s &= ~m; b |= m; }
-  else { s |= m; }
+
+  // Determine next state from first selected subframe (OFF -> ON -> BLINK -> OFF)
+  // (If mixed across selected SFs, unify them to ON on the first click)
+  let nOn = 0, nBlk = 0;
+  for(const si of sfs){
+    const s = parseInt(st.solid[si],16)>>>0;
+    const b = parseInt(st.blink[si],16)>>>0;
+    if(b & m) nBlk++;
+    else if(s & m) nOn++;
+  }
+  let targetState = 1; // ON
+  if(nBlk === sfs.length) targetState = 0;      // BLINK -> OFF
+  else if(nOn === sfs.length) targetState = 2;  // ON -> BLINK
+
   const p = {};
-  p['s'+idx] = hexPad(s,8);
-  p['b'+idx] = hexPad(b,8);
+  if(is40 && st.sf_mode === 0){
+    // Upgrade legacy mirror mode into independent 4-SF seamlessly
+    const s0 = st.solid[0], b0 = st.blink[0];
+    for(let i=0;i<4;i++){ st.solid[i]=s0; st.blink[i]=b0; p['s'+i]=s0; p['b'+i]=b0; }
+    st.sf_mode = 1;
+    p.sf_mode = 1;
+  }
+
+  for(const si of sfs){
+    let s = parseInt(st.solid[si],16)>>>0;
+    let b = parseInt(st.blink[si],16)>>>0;
+    if(targetState === 0){ s &= ~m; b &= ~m; }
+    else if(targetState === 1){ s |= m; b &= ~m; }
+    else { s &= ~m; b |= m; }
+    st.solid[si] = hexPad(s,8);
+    st.blink[si] = hexPad(b,8);
+    p['s'+si] = st.solid[si];
+    p['b'+si] = st.blink[si];
+  }
+
+  // Optimistic instant paint!
+  render(true);
   postCfg(p);
 }
 
 function applyHex(){
-  const idx = curIdx();
-  const s = document.getElementById('hexSolid').value.replace(/^0x/i,'') || '0';
-  const b = document.getElementById('hexBlink').value.replace(/^0x/i,'') || '0';
-  const p = {}; p['s'+idx]=s; p['b'+idx]=b;
+  if(!st) return;
+  const s = hexPad(parseInt(document.getElementById('hexSolid').value.replace(/^0x/i,'')||'0',16)>>>0, 8);
+  const b = hexPad(parseInt(document.getElementById('hexBlink').value.replace(/^0x/i,'')||'0',16)>>>0, 8);
+  const p = {};
+  for(const si of activeSfs()){
+    st.solid[si] = s; st.blink[si] = b;
+    p['s'+si] = s; p['b'+si] = b;
+  }
+  if(st.bits===40 && st.sf_mode===0){ st.sf_mode=1; p.sf_mode=1; }
+  render(true);
   postCfg(p);
 }
-function clearBits(){
+function clearSelected(){
+  if(!st) return;
   stopWalk();
-  if(st.bits===40 && st.sf_mode===1) postCfg({s0:'0',s1:'0',s2:'0',s3:'0',b0:'0',b1:'0',b2:'0',b3:'0'});
-  else postCfg({s0:'0',b0:'0'});
+  const p = {};
+  for(const si of activeSfs()){
+    st.solid[si] = '00000000'; st.blink[si] = '00000000';
+    p['s'+si] = '00000000'; p['b'+si] = '00000000';
+  }
+  if(st.bits===40 && st.sf_mode===0){ st.sf_mode=1; p.sf_mode=1; }
+  render(true);
+  postCfg(p);
+}
+function clearAll(){
+  if(!st) return;
+  stopWalk();
+  const p = {s0:'0',s1:'0',s2:'0',s3:'0',b0:'0',b1:'0',b2:'0',b3:'0'};
+  for(let i=0;i<4;i++){ st.solid[i]='00000000'; st.blink[i]='00000000'; }
+  render(true);
+  postCfg(p);
 }
 function allOn(){
+  if(!st) return;
   stopWalk();
-  const v = st.bits===40 ? 'FFFFFFFF' : 'FFFF';
-  postCfg({s0:v,b0:'0'});
+  const v = st.bits===40 ? 'FFFFFFFF' : '0000FFFF';
+  const p = {};
+  for(const si of activeSfs()){
+    st.solid[si] = v; st.blink[si] = '00000000';
+    p['s'+si] = v; p['b'+si] = '00000000';
+  }
+  if(st.bits===40 && st.sf_mode===0){ st.sf_mode=1; p.sf_mode=1; }
+  render(true);
+  postCfg(p);
 }
 
 function walkStep(dir){
+  if(!st) return;
   const maxB = st.bits===40 ? 32 : 16;
   if(walkIdx < 0) walkIdx = (dir>0) ? 0 : (maxB-1);
   else walkIdx = (walkIdx + dir + maxB) % maxB;
@@ -459,10 +726,18 @@ function walkStep(dir){
   const val = (base | mask) >>> 0;
   const byteNum = (st.bits===40 ? 4 : 2) - Math.floor(walkIdx/8);
   const bitInByte = walkIdx % 8;
+  const sfs = activeSfs();
+  const sfDesc = (st.bits===40 && st.sf_mode!==2) ? (' [SF '+sfs.join(',')+']') : '';
   document.getElementById('walkInfo').textContent =
-    'Testing bit b'+walkIdx+' (Byte '+byteNum+' bit '+bitInByte+', mask 0x'+hexPad(mask, st.bits===40?8:4)+')';
-  const idx = curIdx();
-  const p = {}; p['s'+idx] = hexPad(val,8); p['b'+idx] = '0';
+    'Testing b'+walkIdx+' (Byte '+byteNum+' bit '+bitInByte+', 0x'+hexPad(mask, st.bits===40?8:4)+')'+sfDesc;
+  const vHex = hexPad(val,8);
+  const p = {};
+  for(const si of sfs){
+    st.solid[si] = vHex; st.blink[si] = '00000000';
+    p['s'+si] = vHex; p['b'+si] = '00000000';
+  }
+  if(st.bits===40 && st.sf_mode===0){ st.sf_mode=1; p.sf_mode=1; }
+  render(true);
   postCfg(p);
 }
 function stopWalk(){
@@ -501,7 +776,6 @@ function resetTiming(){
 }
 
 poll(true);
-setInterval(()=>poll(false), 300);
 </script>
 </body>
 </html>
@@ -515,7 +789,7 @@ static void handle_root() {
   g_server.send_P(200, "text/html", INDEX_HTML);
 }
 
-static void handle_state() {
+static void send_state_json() {
   BusConfig cfg;
   uint32_t frames;
   uint8_t rx_raw, rx_key;
@@ -559,6 +833,10 @@ static void handle_state() {
   }
   snprintf(json + pos, sizeof(json) - pos, "]}");
   g_server.send(200, "application/json", json);
+}
+
+static void handle_state() {
+  send_state_json();
 }
 
 static uint32_t parse_hex32(const String &s) {
@@ -624,7 +902,8 @@ static void handle_config() {
     g_ui_log_count = 0;
   }
 
-  g_server.send(200, "application/json", "{\"ok\":true}");
+  // Return updated state directly in one round-trip
+  send_state_json();
 }
 
 // ============================================================================
