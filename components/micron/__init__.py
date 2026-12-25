@@ -76,6 +76,7 @@ CONF_ZONE_15 = "zone15"
 CONF_ZONE_16 = "zone16"
 
 CONF_KEYPAD = "keypad"
+CONF_KEYPAD_HEX = "keypadhex"
 CONF_STATUS = "status"
 CONF_SIREN  = "siren"
 
@@ -212,6 +213,10 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_KEYPAD): text_sensor.text_sensor_schema(
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
                 icon="mdi:dialpad"
+            ),
+            cv.Optional(CONF_KEYPAD_HEX): text_sensor.text_sensor_schema(
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+                icon="mdi:hexadecimal"
             ),
             cv.Optional(CONF_STATUS): text_sensor.text_sensor_schema(
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -381,6 +386,10 @@ async def to_code(config):
     if CONF_KEYPAD in config:
         sens = await text_sensor.new_text_sensor(config[CONF_KEYPAD])
         cg.add(var.set_keypad_text_sensor(sens))
+
+    if CONF_KEYPAD_HEX in config:
+        sens = await text_sensor.new_text_sensor(config[CONF_KEYPAD_HEX])
+        cg.add(var.set_keypadhex_text_sensor(sens))
 
     if CONF_STATUS in config:
         sens = await text_sensor.new_text_sensor(config[CONF_STATUS])

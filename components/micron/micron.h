@@ -112,9 +112,11 @@ namespace esphome
     static const uint32_t MICRON16_ZONE_16_MASK   = 0x00000001UL;
 
     static const uint32_t MICRON_MAX_COMMAND_DELAY_MS = 240;
+    static const uint8_t MICRON_KEYPAD_HISTORY_LEN = 20;
 
     uint8_t key_to_command(const char key);
     std::vector<uint8_t> keys_to_commands(const std::string &keys);
+    const char *command_to_key_str(uint8_t command, char *fallback_buf, size_t fallback_sz);
 
     struct MicronPacket {
       uint8_t command = 0;
@@ -262,6 +264,7 @@ namespace esphome
       void set_zone16_binary_sensor(binary_sensor::BinarySensor *zone16_binary_sensor) { zone16_binary_sensor_ = zone16_binary_sensor; }
 
       void set_keypad_text_sensor(text_sensor::TextSensor *keypad_text_sensor) { keypad_text_sensor_ = keypad_text_sensor; }
+      void set_keypadhex_text_sensor(text_sensor::TextSensor *keypadhex_text_sensor) { keypadhex_text_sensor_ = keypadhex_text_sensor; }
       void set_status_text_sensor(text_sensor::TextSensor *status_text_sensor) { status_text_sensor_ = status_text_sensor; }
       void set_siren_binary_sensor(binary_sensor::BinarySensor *siren_binary_sensor) { siren_binary_sensor_ = siren_binary_sensor; }
 
@@ -325,6 +328,7 @@ namespace esphome
       binary_sensor::BinarySensor *zone16_binary_sensor_{nullptr};
 
       text_sensor::TextSensor *keypad_text_sensor_{nullptr};
+      text_sensor::TextSensor *keypadhex_text_sensor_{nullptr};
       text_sensor::TextSensor *status_text_sensor_{nullptr};
       binary_sensor::BinarySensor *siren_binary_sensor_{nullptr};
 
@@ -336,6 +340,8 @@ namespace esphome
 
       uint32_t last_command_ms_ = 0;
       uint8_t last_command_ = 0;
+      uint8_t keypad_history_[MICRON_KEYPAD_HISTORY_LEN]{};
+      uint8_t keypad_history_count_ = 0;
       bool board_identified_logged_ = false;
       bool has_published_state_ = false;
       uint32_t last_published_status_ = 0;

@@ -40,6 +40,37 @@ namespace esphome
       return commands;
     }
 
+    const char *command_to_key_str(uint8_t command, char *fallback_buf, size_t fallback_sz) {
+      switch (command) {
+        case MICRON_KEYPAD_1:    return "1";
+        case MICRON_KEYPAD_2:    return "2";
+        case MICRON_KEYPAD_3:    return "3";
+        case MICRON_KEYPAD_4:    return "4";
+        case MICRON_KEYPAD_5:    return "5";
+        case MICRON_KEYPAD_6:    return "6";
+        case MICRON_KEYPAD_7:    return "7";
+        case MICRON_KEYPAD_8:    return "8";
+        case MICRON_KEYPAD_9:    return "9";
+        case MICRON_KEYPAD_STAR: return "*";
+        case MICRON_KEYPAD_0:    return "0";
+        case MICRON_KEYPAD_HASH: return "#";
+        case MICRON_KEYPAD_F1:   return "F1";
+        case MICRON_KEYPAD_F2:   return "F2";
+        case MICRON_KEYPAD_F3:   return "F3";
+        case 0x58:               return "1+3";
+        case 0x51:               return "*+#";
+        case 0x54:               return "4+6";
+        case 0x49:               return "*+1";
+        case 0x69:               return "*+2";
+        case 0x59:               return "*+3";
+        case 0x45:               return "*+4";
+        case 0x65:               return "*+5";
+        default:
+          snprintf(fallback_buf, fallback_sz, "0x%02x", command);
+          return fallback_buf;
+      }
+    }
+
     void IRAM_ATTR MicronDataProcessor::start_frame(ISRInternalGPIOPin *pin_data_out) {
       if (this->writing_active_) {
         pin_data_out->digital_write(false);
@@ -627,10 +658,38 @@ namespace esphome
       }
       this->has_published_state_ = true;
 
-      if (this->keypad_text_sensor_ && this->command_dedupe_.next(command) && command != 0x00) {
-        char buf[8];
-        snprintf(buf, sizeof(buf), "0x%02x", command);
-        this->keypad_text_sensor_->publish_state(buf);
+      if (this->command_dedupe_.next(command) && command != 0x00) {
+        if (this->keypad_history_count_ < MICRON_KEYPAD_HISTORY_LEN) {
+          this->keypad_history_[this->keypad_history_count_++] = command;
+        } else {
+          for (uint8_t i = 0; i < MICRON_KEYPAD_HISTORY_LEN - 1; i++) {
+            this->keypad_history_[i] = this->keypad_history_[i + 1];
+          }
+          this->keypad_history_[MICRON_KEYPAD_HISTORY_LEN - 1] = command;
+        }
+
+        if (this->keypad_text_sensor_) {
+          std::string readable;
+          readable.reserve(80);
+          char tmp[8];
+          for (uint8_t i = 0; i < this->keypad_history_count_; i++) {
+            if (i > 0) readable.push_back(' ');
+            readable.append(command_to_key_str(this->keypad_history_[i], tmp, sizeof(tmp)));
+          }
+          this->keypad_text_sensor_->publish_state(readable);
+        }
+
+        if (this->keypadhex_text_sensor_) {
+          std::string hex_str;
+          hex_str.reserve(105);
+          char tmp[8];
+          for (uint8_t i = 0; i < this->keypad_history_count_; i++) {
+            if (i > 0) hex_str.push_back(' ');
+            snprintf(tmp, sizeof(tmp), "0x%02x", this->keypad_history_[i]);
+            hex_str.append(tmp);
+          }
+          this->keypadhex_text_sensor_->publish_state(hex_str);
+        }
       }
       if (this->status_text_sensor_) {
         if (board_type == MICRON_TYPE_16ZONE) {

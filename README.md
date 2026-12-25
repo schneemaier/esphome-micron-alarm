@@ -131,6 +131,8 @@ micron:
     name: "Siren Status"
   keypad:
     name: "Keypad"
+  keypadhex:
+    name: "Keypad Hex"
   status:
     name: "Status"
 ```
