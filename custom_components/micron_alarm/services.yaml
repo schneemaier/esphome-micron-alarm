@@ -1,0 +1,15 @@
+send_keys:
+  name: Send keypad keys
+  description: Send a key or sequence of keys (0-9, *, #, F1, F2, F3) to the Micron alarm keypad bus.
+  target:
+    entity:
+      integration: micron_alarm
+      domain: alarm_control_panel
+  fields:
+    keys:
+      name: Keys
+      description: Key sequence to transmit (for example "1234#", "F1", "F2", "F3", "*", or "#").
+      required: true
+      example: "1234#"
+      selector:
+        text:

@@ -166,11 +166,18 @@ It provides:
 
 ---
 
-## Home Assistant Integration
+## Home Assistant Integration & MX-900 Lovelace Card
 
-This component exposes raw panel indicators, zone binary sensors, and keypad actions rather than a native ESPHome `alarm_control_panel`. You can integrate it with Home Assistant in two ways:
+This repository includes a **HACS-compatible Home Assistant custom integration** in [`custom_components/micron_alarm/`](custom_components/micron_alarm/) that wraps your ESPHome Micron device into:
 
-1. **Home Assistant Template Alarm Control Panel:** Combine the `zoneA` / `zoneB` / `night` / `beep3` / `siren` binary sensors with an ESPHome service calling `micron.press` to arm/disarm.
-2. **ESPHome State Machine:** Use an ESPHome [state machine](https://github.com/muxa/esphome-state-machine) or ESPHome's `alarm_control_panel` (`template` platform) driven by the Micron binary sensors.
+1. A native **`alarm_control_panel`** entity with UI Config Flow, automatic ESPHome entity discovery, 2 Hz blink detection (`off` / `on` / `blinking`), configurable arm/disarm key templates, and the `micron_alarm.send_keys` service.
+2. An auto-registered **interactive MX-900 Lovelace keypad card** (`custom:micron-mx900-card`) faithfully modeled on the physical Micron MX-900 keypad (supporting both **8-zone** `1–8` / `A B` and **16-zone** `1–16` / `A B C D` LCD layouts, live AC/Fault/Bell/Moon/Lock icons, backlit interactive keys `1–9`, `*`, `0`, `#`, `F1–F3`, and a visual card editor):
+
+```yaml
+type: custom:micron-mx900-card
+entity: alarm_control_panel.micron_alarm
+```
+
+See [`custom_components/micron_alarm/README.md`](custom_components/micron_alarm/README.md) for HACS/manual installation and configuration instructions.
 
 ![HA Entities](ha-entities.png)

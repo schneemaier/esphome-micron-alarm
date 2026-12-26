@@ -1,0 +1,47 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Micron Alarm (ESPHome)",
+        "description": "Select your ESPHome Micron Alarm device. Its zones, partitions, indicators, and keypad controls will be auto-discovered.",
+        "data": {
+          "device_id": "ESPHome Micron Device",
+          "name": "Alarm Name",
+          "panel_type": "Panel Type",
+          "code_arm_required": "Require PIN code to arm"
+        }
+      }
+    },
+    "error": {
+      "no_entities_found": "No Micron entities were found on the selected device. Make sure the ESPHome Micron node is connected to Home Assistant."
+    },
+    "abort": {
+      "already_configured": "This ESPHome Micron device is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Micron Alarm Options",
+        "description": "Configure panel mode, keypad command templates ({code} is replaced by the entered PIN), or re-scan device entities.",
+        "data": {
+          "panel_type": "Panel Type",
+          "code_arm_required": "Require PIN code to arm",
+          "arm_away_template": "Arm Away key sequence",
+          "arm_night_template": "Arm Night key sequence",
+          "disarm_template": "Disarm key sequence",
+          "rescan_entities": "Re-scan ESPHome device entities"
+        }
+      }
+    }
+  },
+  "selector": {
+    "panel_type": {
+      "options": {
+        "auto": "Auto-detect (8-zone / 16-zone)",
+        "8zone": "8-Zone (Z8020C / MX-900 8z)",
+        "16zone": "16-Zone (Z16040C / MX-900 16z)"
+      }
+    }
+  }
+}
