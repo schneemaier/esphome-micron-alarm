@@ -50,11 +50,15 @@ struct BusConfig {
   bool clk_out_inv  = false;            // false: GPIO HIGH pulls BUS_CLK LOW via BC182 Q1
   bool data_out_inv = false;            // false: GPIO HIGH pulls BUS_DAT LOW via BC182 Q2
   bool data_in_inv  = false;            // false: Option A Q3 BC182; true: Option B passive resistor divider
+  bool rx_raw_trace = true;             // true: log every non-zero RX frame (shows repeats & exact SF); false: dedupe
 };
 
 struct KeypadEvent {
   uint8_t code;
-  uint32_t frame;
+  uint8_t sf_idx;   // 0=SF0(B,0x80), 1=SF1(C,0x40), 2=SF2(D,0xC0), 3=SF3(A,0x00), 0xFF=24-bit
+  uint8_t sf_tag;   // Actual byte[2] & 0xC0 sent in this frame (0 in 24-bit)
+  uint8_t bits;     // Frame length (24 or 40)
+  uint32_t frame;   // 0-based frame index of this frame
 };
 
 struct BusStepResult {
@@ -80,8 +84,9 @@ struct BusEngine {
   volatile uint8_t last_rx_key = 0;
   volatile uint32_t last_rx_key_frame = 0;
   volatile uint32_t rx_key_events = 0;
+  volatile uint32_t rx_sf_hits[4] = {0, 0, 0, 0};
 
-  static constexpr uint8_t RX_RING_SIZE = 16;
+  static constexpr uint8_t RX_RING_SIZE = 32;
   KeypadEvent rx_ring[RX_RING_SIZE]{};
   volatile uint8_t rx_ring_head = 0;
   volatile uint8_t rx_ring_tail = 0;
@@ -180,19 +185,30 @@ struct BusEngine {
     drive_data_one(false);
 
     uint8_t rx = this->rx_shift;
+    uint32_t cur_frame = this->frame_count;
+    uint8_t cur_sf_idx = (this->active_bits == 40) ? static_cast<uint8_t>(cur_frame & 3UL) : 0xFF;
+    uint8_t cur_sf_tag = (this->active_bits == 40)
+                             ? static_cast<uint8_t>((this->active_word >> 16) & 0xC0UL)
+                             : 0;
     this->last_rx_raw = rx;
-    this->frame_count++;
+    this->frame_count = cur_frame + 1;
     res.frame_completed = true;
     res.rx_byte = rx;
 
-    if (rx != 0 && rx != this->prev_rx_cmd) {
-      this->last_rx_key = rx;
-      this->last_rx_key_frame = this->frame_count;
-      this->rx_key_events++;
-      uint8_t next_head = static_cast<uint8_t>((this->rx_ring_head + 1) % RX_RING_SIZE);
-      if (next_head != this->rx_ring_tail) {
-        this->rx_ring[this->rx_ring_head] = KeypadEvent{rx, this->frame_count};
-        this->rx_ring_head = next_head;
+    if (rx != 0) {
+      if (cur_sf_idx < 4) {
+        this->rx_sf_hits[cur_sf_idx]++;
+      }
+      if (this->cfg.rx_raw_trace || rx != this->prev_rx_cmd) {
+        this->last_rx_key = rx;
+        this->last_rx_key_frame = cur_frame;
+        this->rx_key_events++;
+        uint8_t next_head = static_cast<uint8_t>((this->rx_ring_head + 1) % RX_RING_SIZE);
+        if (next_head != this->rx_ring_tail) {
+          this->rx_ring[this->rx_ring_head] =
+              KeypadEvent{rx, cur_sf_idx, cur_sf_tag, this->active_bits, cur_frame};
+          this->rx_ring_head = next_head;
+        }
       }
     }
     this->prev_rx_cmd = rx;

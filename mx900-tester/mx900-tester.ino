@@ -67,12 +67,18 @@ static ESP8266WebServer g_server(80);
 // Keypad event history maintained in main loop for Web UI
 struct UiKeyEntry {
   uint8_t code;
+  uint8_t sf_idx;
+  uint8_t sf_tag;
+  uint8_t bits;
   uint32_t frame;
+  uint32_t delta;
   uint32_t ms;
 };
-static constexpr uint8_t UI_LOG_SIZE = 12;
+static constexpr uint8_t UI_LOG_SIZE = 20;
 static UiKeyEntry g_ui_log[UI_LOG_SIZE];
 static uint8_t g_ui_log_count = 0;
+static bool g_has_last_rx_frame = false;
+static uint32_t g_last_rx_frame = 0;
 
 // Serial console line buffer
 static char g_serial_buf[96];
@@ -169,7 +175,10 @@ input.hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;width:112px}
 .sfcard .sfh{font:11.5px monospace;color:var(--mut)}
 .rx-box{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 .rx-big{font-family:monospace;font-size:1.35rem;font-weight:700;color:var(--acc);background:#0f172a;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);min-width:190px;text-align:center}
-.log{font-family:monospace;font-size:.78rem;color:#cbd5e1;max-height:76px;overflow-y:auto;background:#0f172a;padding:6px 8px;border-radius:6px;border:1px solid var(--bd);flex:1;min-width:220px}
+.log{font-family:monospace;font-size:.78rem;color:#cbd5e1;max-height:136px;overflow-y:auto;background:#0f172a;padding:6px 8px;border-radius:6px;border:1px solid var(--bd);flex:1;min-width:240px;line-height:1.4}
+.rx-sf-hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-family:monospace;font-size:.78rem}
+.rx-sf-pill{background:#0f172a;border:1px solid var(--bd);border-radius:6px;padding:3px 8px;color:var(--mut)}
+.rx-sf-pill.hit{border-color:var(--acc);color:#e2e8f0;background:#16263a}
 .mut{color:var(--mut);font-size:.8rem}
 details summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:.9rem}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:10px}
@@ -199,6 +208,7 @@ label.fld{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(
   <div class="row sp" style="margin-bottom:8px">
     <strong>Keypad RX Monitor (Bits 0–7)</strong>
     <div class="row">
+      <button id="rxTraceBtn" onclick="toggleRxTrace()" title="Log every non-zero RX frame (All) vs deduplicate consecutive identical bytes">Trace: All Frames</button>
       <button id="rxQ3" onclick="setRxHw(false)" title="Option A: Q3 BC182 inverting RX">RX: Q3 BC182</button>
       <button id="rxDiv" onclick="setRxHw(true)" title="Option B: Passive 2-resistor divider">RX: Divider</button>
       <button onclick="clearRx()">Clear</button>
@@ -207,6 +217,12 @@ label.fld{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(
   <div class="rx-box">
     <div class="rx-big" id="rxBig">0x00 (None)</div>
     <div class="log" id="rxLog">Press any key on MX-900...</div>
+  </div>
+  <div class="rx-sf-hits" id="rxSfHits" style="display:none">
+    <span class="rx-sf-pill" id="rxh0">SF0 B(0x80): 0</span>
+    <span class="rx-sf-pill" id="rxh1">SF1 C(0x40): 0</span>
+    <span class="rx-sf-pill" id="rxh2">SF2 D(0xC0): 0</span>
+    <span class="rx-sf-pill" id="rxh3">SF3 A(0x00): 0</span>
   </div>
 </div>
 
@@ -444,13 +460,32 @@ function render(force){
   txb.className = st.tx ? 'ok' : 'danger';
   document.getElementById('frmCnt').textContent = 'Frames: ' + st.frames;
 
+  const trb = document.getElementById('rxTraceBtn');
+  trb.textContent = st.rx_raw_trace ? 'Trace: All Frames' : 'Trace: Dedupe';
+  trb.className = st.rx_raw_trace ? 'act' : '';
   document.getElementById('rxQ3').className = !st.di_inv ? 'act' : '';
   document.getElementById('rxDiv').className = st.di_inv ? 'act' : '';
   document.getElementById('rxBig').textContent = '0x' + hexPad(st.rx_key,2) + ' (' + st.rx_label + ')';
+  const sfNames = ['SF0:B','SF1:C','SF2:D','SF3:A'];
+  const sfLbls  = ['SF0 B(0x80)','SF1 C(0x40)','SF2 D(0xC0)','SF3 A(0x00)'];
   const lg = st.rx_log || [];
   document.getElementById('rxLog').innerHTML = lg.length
-    ? lg.map(e=>'F#'+e.f+': 0x'+hexPad(e.c,2)+' ['+e.l+']').reverse().join('<br>')
+    ? lg.map(e=>{
+        const dStr = e.d ? ('+'+e.d) : '--';
+        const sfStr = (e.b===40 && e.s<4) ? (sfNames[e.s]+'(0x'+hexPad(e.t,2)+')') : '24b';
+        return 'F#'+e.f+' ('+dStr+') '+sfStr+' &rarr; 0x'+hexPad(e.c,2)+' ['+e.l+']';
+      }).reverse().join('<br>')
     : 'Raw current byte: 0x'+hexPad(st.rx_raw,2)+' — press a key on MX-900';
+  const hitsEl = document.getElementById('rxSfHits');
+  hitsEl.style.display = is40 ? 'flex' : 'none';
+  if(is40 && st.rx_sf_hits){
+    for(let i=0;i<4;i++){
+      const p = document.getElementById('rxh'+i);
+      const v = st.rx_sf_hits[i] || 0;
+      p.textContent = sfLbls[i] + ': ' + v;
+      p.className = 'rx-sf-pill' + (v > 0 ? ' hit' : '');
+    }
+  }
 
   document.getElementById('sfBar').style.display = is40 ? 'block' : 'none';
   document.getElementById('btnClrAll').style.display = (is40 && !isManual) ? '' : 'none';
@@ -613,6 +648,7 @@ function setMode(bits){
   postCfg({bits, sf_mode:1, gap_us: gap, blink_half: bh});
 }
 function toggleTx(){ if(!st) return; st.tx = st.tx?0:1; render(false); postCfg({tx: st.tx}); }
+function toggleRxTrace(){ if(!st) return; st.rx_raw_trace = st.rx_raw_trace?0:1; render(false); postCfg({rx_raw: st.rx_raw_trace}); }
 function setRxHw(div){ if(!st) return; st.di_inv = div?1:0; render(false); postCfg({di_inv: st.di_inv}); }
 function clearRx(){ postCfg({clear_rx:1}); }
 function setSfMode(m){
@@ -796,6 +832,7 @@ static void send_state_json() {
   uint32_t frames;
   uint8_t rx_raw, rx_key;
   uint32_t rx_events;
+  uint32_t sf_hits[4];
 
   noInterrupts();
   cfg = g_engine.cfg;
@@ -803,18 +840,19 @@ static void send_state_json() {
   rx_raw = g_engine.last_rx_raw;
   rx_key = g_engine.last_rx_key;
   rx_events = g_engine.rx_key_events;
+  for (uint8_t i = 0; i < 4; i++) sf_hits[i] = g_engine.rx_sf_hits[i];
   interrupts();
 
-  char json[1536];
+  char json[2304];
   int pos = snprintf(
       json, sizeof(json),
       "{\"bits\":%u,\"tx\":%u,\"sf_mode\":%u,\"blink_half\":%u,"
       "\"solid\":[\"%08x\",\"%08x\",\"%08x\",\"%08x\"],"
       "\"blink\":[\"%08x\",\"%08x\",\"%08x\",\"%08x\"],"
       "\"low_us\":%u,\"high_us\":%u,\"gap_us\":%u,"
-      "\"clk_inv\":%u,\"do_inv\":%u,\"di_inv\":%u,"
+      "\"clk_inv\":%u,\"do_inv\":%u,\"di_inv\":%u,\"rx_raw_trace\":%u,"
       "\"frames\":%lu,\"rx_raw\":%u,\"rx_key\":%u,\"rx_label\":\"%s\","
-      "\"rx_events\":%lu,\"rx_log\":[",
+      "\"rx_events\":%lu,\"rx_sf_hits\":[%lu,%lu,%lu,%lu],\"rx_log\":[",
       cfg.frame_bits, cfg.tx_enabled ? 1 : 0, cfg.sf_mode, cfg.blink_half_cycles,
       static_cast<unsigned int>(cfg.sf_solid[0]), static_cast<unsigned int>(cfg.sf_solid[1]),
       static_cast<unsigned int>(cfg.sf_solid[2]), static_cast<unsigned int>(cfg.sf_solid[3]),
@@ -822,14 +860,21 @@ static void send_state_json() {
       static_cast<unsigned int>(cfg.sf_blink[2]), static_cast<unsigned int>(cfg.sf_blink[3]),
       cfg.low_us, cfg.high_us, cfg.gap_us,
       cfg.clk_out_inv ? 1 : 0, cfg.data_out_inv ? 1 : 0, cfg.data_in_inv ? 1 : 0,
+      cfg.rx_raw_trace ? 1 : 0,
       static_cast<unsigned long>(frames), rx_raw, rx_key, decode_keypad_code(rx_key),
-      static_cast<unsigned long>(rx_events));
+      static_cast<unsigned long>(rx_events),
+      static_cast<unsigned long>(sf_hits[0]), static_cast<unsigned long>(sf_hits[1]),
+      static_cast<unsigned long>(sf_hits[2]), static_cast<unsigned long>(sf_hits[3]));
 
-  for (uint8_t i = 0; i < g_ui_log_count && pos < static_cast<int>(sizeof(json) - 64); i++) {
+  for (uint8_t i = 0; i < g_ui_log_count && pos < static_cast<int>(sizeof(json) - 96); i++) {
     if (i > 0) json[pos++] = ',';
     pos += snprintf(json + pos, sizeof(json) - pos,
-                    "{\"f\":%lu,\"c\":%u,\"l\":\"%s\"}",
+                    "{\"f\":%lu,\"d\":%lu,\"s\":%u,\"t\":%u,\"b\":%u,\"c\":%u,\"l\":\"%s\"}",
                     static_cast<unsigned long>(g_ui_log[i].frame),
+                    static_cast<unsigned long>(g_ui_log[i].delta),
+                    g_ui_log[i].sf_idx,
+                    g_ui_log[i].sf_tag,
+                    g_ui_log[i].bits,
                     g_ui_log[i].code,
                     decode_keypad_code(g_ui_log[i].code));
   }
@@ -891,17 +936,21 @@ static void handle_config() {
   if (g_server.hasArg("clk_inv")) cfg.clk_out_inv = g_server.arg("clk_inv").toInt() != 0;
   if (g_server.hasArg("do_inv"))  cfg.data_out_inv = g_server.arg("do_inv").toInt() != 0;
   if (g_server.hasArg("di_inv"))  cfg.data_in_inv = g_server.arg("di_inv").toInt() != 0;
+  if (g_server.hasArg("rx_raw"))  cfg.rx_raw_trace = g_server.arg("rx_raw").toInt() != 0;
 
   noInterrupts();
   g_engine.cfg = cfg;
   if (g_server.hasArg("clear_rx")) {
     g_engine.last_rx_key = 0;
     g_engine.rx_ring_tail = g_engine.rx_ring_head;
+    for (uint8_t i = 0; i < 4; i++) g_engine.rx_sf_hits[i] = 0;
   }
   interrupts();
 
   if (g_server.hasArg("clear_rx")) {
     g_ui_log_count = 0;
+    g_has_last_rx_frame = false;
+    g_last_rx_frame = 0;
   }
 
   // Return updated state directly in one round-trip
@@ -922,11 +971,12 @@ static void print_status() {
   rx_key = g_engine.last_rx_key;
   interrupts();
 
-  Serial.printf("Mode=%ubit TX=%s SF=%u Solid0=0x%08x Blink0=0x%08x RX=%s Frames=%lu LastKey=0x%02x(%s)\n",
+  Serial.printf("Mode=%ubit TX=%s SF=%u Solid0=0x%08x Blink0=0x%08x RX=%s Trace=%s Frames=%lu LastKey=0x%02x(%s)\n",
                 cfg.frame_bits, cfg.tx_enabled ? "ON" : "OFF", cfg.sf_mode,
                 static_cast<unsigned int>(cfg.sf_solid[0]),
                 static_cast<unsigned int>(cfg.sf_blink[0]),
                 cfg.data_in_inv ? "Divider" : "Q3",
+                cfg.rx_raw_trace ? "All" : "Dedupe",
                 static_cast<unsigned long>(frames),
                 rx_key, decode_keypad_code(rx_key));
 }
@@ -936,7 +986,7 @@ static void handle_serial_line(char *line) {
   if (*line == '\0') return;
 
   if (strcmp(line, "help") == 0) {
-    Serial.println(F("Commands: status | mode 24|40 | tx on|off | hex <solid> [blink] | sf auto|4sf|manual | rx q3|div"));
+    Serial.println(F("Commands: status | mode 24|40 | tx on|off | hex <solid> [blink] | sf auto|4sf|manual | rx q3|div | rxtrace all|dedupe"));
     return;
   }
   if (strcmp(line, "status") == 0) {
@@ -964,6 +1014,14 @@ static void handle_serial_line(char *line) {
     bool div = (strncmp(line + 3, "div", 3) == 0);
     noInterrupts();
     g_engine.cfg.data_in_inv = div;
+    interrupts();
+    print_status();
+    return;
+  }
+  if (strncmp(line, "rxtrace ", 8) == 0) {
+    bool all = (strncmp(line + 8, "all", 3) == 0 || line[8] == '1');
+    noInterrupts();
+    g_engine.cfg.rx_raw_trace = all;
     interrupts();
     print_status();
     return;
@@ -1008,6 +1066,7 @@ static void poll_serial() {
 }
 
 static void drain_rx_ring() {
+  static const char *const SF_NAMES[4] = {"SF0:B", "SF1:C", "SF2:D", "SF3:A"};
   while (true) {
     KeypadEvent ev;
     bool has = false;
@@ -1020,15 +1079,30 @@ static void drain_rx_ring() {
     interrupts();
     if (!has) break;
 
+    uint32_t delta = g_has_last_rx_frame ? (ev.frame - g_last_rx_frame) : 0;
+    g_has_last_rx_frame = true;
+    g_last_rx_frame = ev.frame;
+
+    UiKeyEntry entry{ev.code, ev.sf_idx, ev.sf_tag, ev.bits, ev.frame, delta, millis()};
     if (g_ui_log_count < UI_LOG_SIZE) {
-      g_ui_log[g_ui_log_count++] = UiKeyEntry{ev.code, ev.frame, millis()};
+      g_ui_log[g_ui_log_count++] = entry;
     } else {
       memmove(&g_ui_log[0], &g_ui_log[1], sizeof(UiKeyEntry) * (UI_LOG_SIZE - 1));
-      g_ui_log[UI_LOG_SIZE - 1] = UiKeyEntry{ev.code, ev.frame, millis()};
+      g_ui_log[UI_LOG_SIZE - 1] = entry;
     }
-    Serial.printf("[KEYPAD RX] Frame #%lu: 0x%02x -> %s\n",
-                  static_cast<unsigned long>(ev.frame),
-                  ev.code, decode_keypad_code(ev.code));
+
+    if (ev.bits == 40 && ev.sf_idx < 4) {
+      Serial.printf("[KEYPAD RX] F#%lu (+%lu) %s(0x%02x): 0x%02x -> %s\n",
+                    static_cast<unsigned long>(ev.frame),
+                    static_cast<unsigned long>(delta),
+                    SF_NAMES[ev.sf_idx], ev.sf_tag,
+                    ev.code, decode_keypad_code(ev.code));
+    } else {
+      Serial.printf("[KEYPAD RX] F#%lu (+%lu) 24b: 0x%02x -> %s\n",
+                    static_cast<unsigned long>(ev.frame),
+                    static_cast<unsigned long>(delta),
+                    ev.code, decode_keypad_code(ev.code));
+    }
   }
 }
 
