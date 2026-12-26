@@ -1,4 +1,4 @@
-# ESPHome Micron Alarm (`work` branch)
+# ESPHome Micron Alarm
 
 ESPHome custom component for interfacing **Micron** alarm panels (**SCORPION / Lynx** series) with Home Assistant using a standard 80 MHz **ESP8266 (Wemos D1 Mini)**.
 
@@ -7,7 +7,7 @@ ESPHome custom component for interfacing **Micron** alarm panels (**SCORPION / L
 | Panel Family | Frame Format | Status |
 |---|---|---|
 | **8-Zone** (`Micron SCORPION Z8020C` / Z4120C / Z6020C) | 24-bit (1 cmd + 2 status bytes, ~32 ms/frame) | **Verified working** — auto-detection, Zones 1–8, partitions A/B, 3-state (`OFF` / `ON` / `BLINKING` @ 2 Hz) indicators, `alarm` & `fault` detection, bidirectional keypad reading & command sending |
-| **16-Zone** (`Micron SCORPION Z16040C`) | 40-bit (1 cmd + 4 status bytes, ~25 ms/frame, 4 partition subframes) | **Verified & implemented** — 40-bit auto-detection, 4-partition subframe aggregation (`00`=A, `10`=B, `01`=C, `11`=D), Zones 1–16, per-partition Armed (`zoneA`–`zoneD` + lock), Alarm Bell (`alarm`), System Fault (`fault`), Night Armed (`night`), AC/Power (`m`) & On-Battery (`battery`), Keypad Beeps (`beep1`/`beep3`), 10-cycle blink detection, and 4-subframe `Status` display |
+| **16-Zone** (`Micron SCORPION Z16040C`) | 40-bit (1 cmd + 4 status bytes, ~25 ms/frame, 4 partition subframes) | **Verified & implemented** — 40-bit auto-detection, 4-partition subframe aggregation (`00`=A, `10`=B, `01`=C, `11`=D), Zones 1–16, per-partition Armed (`zoneA`–`zoneD` + lock), Alarm Bell (`alarm`), System Fault (`fault`), Night Armed (`night`), AC/Power (`m`) & On-Battery (`battery`), Keypad Beeps (`beepA`–`beepD`), 10-cycle blink detection, and 4-subframe `Status` display |
 
 - Tested with **ESPHome 2026.12+** (Arduino framework on ESP8266).
 - Uses a **single interrupt pin (`clock_pin` with `INTERRUPT_ANY_EDGE`)** — no second clock pin is required.
@@ -43,7 +43,7 @@ Physical `CLOCK` idles **HIGH (~12–13.8 V)** and `DATA` is open-collector **ac
    - Each keypress is transmitted in **2 consecutive frames**.
 2. **Panel → Keypad (cycles 8–23 for 8-zone, 8–39 for 16-zone):**
    - Panel updates status bits on **physical falling edges**; keypad and ESPHome sample them on **physical rising edges**.
-   - **8-Zone (`Z8020C`) 3-state decoding:** Every state repeats twice consecutively; blinking indicators toggle 2 frames ON / 2 frames OFF. The component applies a 3-frame majority noise filter and drives blinking `binary_sensor` entities synchronously at **2 Hz** (`250 ms` ON / `250 ms` OFF). An active alarm (`alarm`) is detected when Zone A or Zone B is blinking along with an alarming zone (distinguishing alarm from Programming Data Mode); a blinking Mains LED (`M`) sets `fault`. `b7` (`0x0080`, `beep3`) is Partition A's beeper and `b15` (`0x8000`, `beep1`) is Partition B's beeper — each produces a constant tone while ON (the panel pulses the bit to create short, double, long, and delay beep patterns).
+   - **8-Zone (`Z8020C`) 3-state decoding:** Every state repeats twice consecutively; blinking indicators toggle 2 frames ON / 2 frames OFF. The component applies a 3-frame majority noise filter and drives blinking `binary_sensor` entities synchronously at **2 Hz** (`250 ms` ON / `250 ms` OFF). An active alarm (`alarm`) is detected when Zone A or Zone B is blinking along with an alarming zone (distinguishing alarm from Programming Data Mode); a blinking Mains LED (`M`) sets `fault`. `b7` (`0x0080`, `beepA` / legacy `beep3`) is Partition A's beeper and `b15` (`0x8000`, `beepB` / legacy `beep1`) is Partition B's beeper — each produces a constant tone while ON (the panel pulses the bit to create short, double, long, and delay beep patterns).
    - **16-Zone (`Z16040C`) 4-partition subframes (bench-verified on MX-900):** 40-bit frames with ~4.46 ms inter-frame gap; `byte[2] & 0xC0` (`b23`–`b22`) selects the partition subframe (`00` = Partition A, `10` = Partition B, `01` = Partition C, `11` = Partition D), cycling `B → C → D → A` every ~100 ms:
      - `b27`–`b24` (`0x0F000000`): Per-partition keypad beepers (`b24`=Beep A, `b25`=Beep B, `b26`=Beep C, `b27`=Beep D — constant tone while ON; panel pulses patterns); `b31`–`b28` unused on MX-900.
      - `b21` (`0x00200000`): AC / Power plug (`m`; blinking = on battery / AC fail → `battery`).
@@ -65,7 +65,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/schneemaier/esphome-micron-alarm
-      ref: work
+      ref: master
     refresh: 10s
 ```
 
