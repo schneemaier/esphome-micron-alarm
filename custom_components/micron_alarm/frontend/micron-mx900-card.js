@@ -20,7 +20,7 @@ const THEMES = {
     lcdBgMid: "#13bee6",
     lcdBgBot: "#0ca9d3",
     lcdInk: "#09212c",
-    lcdGhost: "rgba(9, 33, 44, 0.13)",
+    lcdGhost: "rgba(9, 33, 44, 0.08)",
     lcdGlow: "rgba(22, 198, 236, 0.45)",
     keyTop: "#9ef06c",
     keyMid: "#7dd94a",
@@ -35,7 +35,7 @@ const THEMES = {
     lcdBgMid: "#62a9bc",
     lcdBgBot: "#4f93a6",
     lcdInk: "#132c36",
-    lcdGhost: "rgba(19, 44, 54, 0.14)",
+    lcdGhost: "rgba(19, 44, 54, 0.09)",
     lcdGlow: "rgba(98, 169, 188, 0.35)",
     keyTop: "#eef9b8",
     keyMid: "#dff09a",
@@ -296,41 +296,29 @@ class MicronMX900Card extends HTMLElement {
     };
   }
 
-  _buildZoneTilesSvg(zonesCount) {
+  _buildZoneTilesSvg() {
     const tiles = [];
     const startX = 47;
     const tileW = 19;
     const gapX = 4.85;
 
-    if (zonesCount === 8) {
-      for (let i = 1; i <= 8; i += 1) {
-        const x = (startX + (i - 1) * (tileW + gapX)).toFixed(2);
-        const cx = (startX + (i - 1) * (tileW + gapX) + tileW / 2).toFixed(2);
-        tiles.push(`
-          <g class="lcd-seg zone-tile" data-zone="${i}" role="img" aria-label="Zone ${i}">
-            <title>Zone ${i}</title>
-            <rect class="zone-box" x="${x}" y="60.5" width="${tileW}" height="23" rx="2.5" />
-            <text class="zone-num z8" x="${cx}" y="72.5">${i}</text>
-          </g>
-        `);
-      }
-    } else {
-      for (let i = 1; i <= 16; i += 1) {
-        const row = i <= 8 ? 0 : 1;
-        const col = (i - 1) % 8;
-        const x = (startX + col * (tileW + gapX)).toFixed(2);
-        const y = row === 0 ? "56.5" : "75.5";
-        const cx = (startX + col * (tileW + gapX) + tileW / 2).toFixed(2);
-        const cy = row === 0 ? "64.8" : "83.8";
-        const cls = i >= 10 ? "zone-num z16 wide" : "zone-num z16";
-        tiles.push(`
-          <g class="lcd-seg zone-tile" data-zone="${i}" role="img" aria-label="Zone ${i}">
-            <title>Zone ${i}</title>
-            <rect class="zone-box" x="${x}" y="${y}" width="${tileW}" height="15.5" rx="2.2" />
-            <text class="${cls}" x="${cx}" y="${cy}">${i}</text>
-          </g>
-        `);
-      }
+    // Both 8-zone and 16-zone panels share the exact same MX-900 2x8 LCD glass;
+    // on 8-zone panels, tiles 9-16 simply remain inactive.
+    for (let i = 1; i <= 16; i += 1) {
+      const row = i <= 8 ? 0 : 1;
+      const col = (i - 1) % 8;
+      const x = (startX + col * (tileW + gapX)).toFixed(2);
+      const y = row === 0 ? "56.5" : "75.5";
+      const cx = (startX + col * (tileW + gapX) + tileW / 2).toFixed(2);
+      const cy = row === 0 ? "64.8" : "83.8";
+      const cls = i >= 10 ? "zone-num z16 wide" : "zone-num z16";
+      tiles.push(`
+        <g class="lcd-seg zone-tile" data-zone="${i}" role="img" aria-label="Zone ${i}">
+          <title>Zone ${i}</title>
+          <rect class="zone-box" x="${x}" y="${y}" width="${tileW}" height="15.5" rx="2.2" />
+          <text class="${cls}" x="${cx}" y="${cy}">${i}</text>
+        </g>
+      `);
     }
     return tiles.join("");
   }
@@ -363,7 +351,6 @@ class MicronMX900Card extends HTMLElement {
     const themeKey = this._config.theme in THEMES ? this._config.theme : "classic_cyan";
     const t = THEMES[themeKey];
     const maxWidth = Number(this._config.max_width) || 340;
-    const showC = zonesCount === 16;
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -450,15 +437,23 @@ class MicronMX900Card extends HTMLElement {
         }
         .lcd-icon.bell-ringing {
           color: var(--lcd-ink);
-          transform-origin: 118px 104px;
-          animation: mx-bell-ring 0.45s ease-in-out infinite;
         }
-        .bell-waves {
+        .bell-clapper-l,
+        .bell-clapper-r {
+          fill: currentColor;
+          stroke: none;
           opacity: 0;
         }
-        .lcd-icon.bell-ringing .bell-waves {
+        .lcd-icon:not(.bell-ringing) .bell-clapper-l {
           opacity: 1;
-          animation: mx-blink 0.45s steps(2, start) infinite;
+        }
+        .lcd-icon.bell-ringing .bell-clapper-l {
+          opacity: 1;
+          animation: mx-lock-a 0.55s steps(2, start) infinite;
+        }
+        .lcd-icon.bell-ringing .bell-clapper-r {
+          opacity: 1;
+          animation: mx-lock-b 0.55s steps(2, start) infinite;
         }
 
         /* Padlock open / closed / alarm animation */
@@ -478,7 +473,7 @@ class MicronMX900Card extends HTMLElement {
         /* 2x2 Partition grid */
         .part-grid-lines {
           stroke: var(--lcd-ink);
-          stroke-opacity: 0.42;
+          stroke-opacity: 0.55;
           stroke-width: 1.05;
           fill: none;
         }
@@ -569,13 +564,6 @@ class MicronMX900Card extends HTMLElement {
         @keyframes mx-lock-b {
           0%, 49% { opacity: 0; }
           50%, 100% { opacity: 1; }
-        }
-        @keyframes mx-bell-ring {
-          0%, 100% { transform: rotate(0deg); }
-          20% { transform: rotate(-9deg); }
-          40% { transform: rotate(9deg); }
-          60% { transform: rotate(-6deg); }
-          80% { transform: rotate(6deg); }
         }
 
         /* Optional compact footer below keypad */
@@ -824,21 +812,21 @@ class MicronMX900Card extends HTMLElement {
 
             <!-- LCD Active Segments -->
             <g class="lcd-live-content">
-              <!-- Top Zone Tiles (1-8 or 1-16) -->
-              <g id="lcdZones">${this._buildZoneTilesSvg(zonesCount)}</g>
+              <!-- Top Zone Tiles (unified 2x8 MX-900 glass: 1-8 row 1, 9-16 row 2) -->
+              <g id="lcdZones">${this._buildZoneTilesSvg()}</g>
 
               <!-- Bottom Icon Row (left -> right: Plug, Fault !, Bell, Moon, Lock, 2x2 A/B/C/D) -->
 
-              <!-- 1. Power Plug + S-Cord -->
-              <g id="iconPower" class="lcd-icon" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <!-- 1. Power Plug (horizontal prongs + tapered body + 2-shaped S-cord) -->
+              <g id="iconPower" class="lcd-icon" stroke-width="2.0" stroke-linecap="butt" stroke-linejoin="round">
                 <title>AC Mains / Battery Power</title>
-                <!-- Prongs pointing top-left -->
-                <line x1="48.5" y1="103" x2="52.5" y2="105.5" />
-                <line x1="51.5" y1="99.5" x2="55.5" y2="102" />
-                <!-- Plug body -->
-                <path class="solid" d="M 54.5,100.5 L 60.5,104.2 C 62,105.2 62,107.4 60.2,108.5 L 58.2,109.7 C 56.4,110.8 54.3,110.2 53.3,108.6 L 51.6,105.8 Z" />
-                <!-- S-curve power cord underneath -->
-                <path d="M 59.5,108.5 C 64,111.5 61.5,115.5 55.5,116.5 C 49.5,117.5 49,122.5 55.5,124.5 L 63.5,127" />
+                <!-- Horizontal prongs pointing left -->
+                <line x1="46" y1="104.5" x2="50.5" y2="104.5" stroke-width="2.1" />
+                <line x1="46" y1="110.5" x2="50.5" y2="110.5" stroke-width="2.1" />
+                <!-- Trapezoid plug body -->
+                <path class="solid" d="M 50.5,101.5 L 52.5,101.5 L 59.2,106.2 L 59.2,108.8 L 52.5,113.5 L 50.5,113.5 Z" />
+                <!-- 2-shaped S-curve cord -->
+                <path d="M 58.5,107.5 L 62,107.5 C 66.2,107.5 66.5,112.5 62.5,115.2 L 54.2,120.5 C 50.2,123.2 51.2,127.5 55.8,127.5 L 65.5,127.5" stroke-linecap="round" />
               </g>
 
               <!-- 2. System Fault Warning Triangle (!) -->
@@ -849,18 +837,23 @@ class MicronMX900Card extends HTMLElement {
                 <circle class="solid" cx="88" cy="124.2" r="1.6" />
               </g>
 
-              <!-- 3. Alarm Bell -->
+              <!-- 3. Alarm Bell (stationary body + alternating left/right clapper tongue) -->
               <g id="iconBell" class="lcd-icon" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
                 <title>Alarm Bell</title>
-                <!-- Bell dome -->
-                <path d="M 118,101.5 C 112.5,101.5 110,106.5 110,113.5 C 110,118 108,120.5 106.5,122 L 129.5,122 C 128,120.5 126,118 126,113.5 C 126,106.5 123.5,101.5 118,101.5 Z" />
-                <!-- Top loop -->
-                <path d="M 116.2,101.5 A 1.8,1.8 0 0 1 119.8,101.5" />
-                <!-- Bottom curve & clapper -->
-                <path d="M 113.5,123.5 Q 118,128 122.5,123.5" />
-                <circle class="solid" cx="118" cy="126.8" r="1.5" />
-                <!-- Ringing waves (visible only when bell ringing) -->
-                <path class="bell-waves" d="M 104.5,107 Q 101.5,112 104.5,117 M 131.5,107 Q 134.5,112 131.5,117" stroke-width="1.6" />
+                <!-- Top crown bump -->
+                <circle class="solid" cx="118" cy="100.8" r="1.7" />
+                <!-- Domed bell silhouette with flared skirt -->
+                <path d="M 118,101.5 C 112.2,101.5 110.2,106.2 110,113 C 109.8,117.5 107.8,119.8 106.2,122.2" />
+                <path d="M 118,101.5 C 123.8,101.5 125.8,106.2 126,113 C 126.2,117.5 128.2,119.8 129.8,122.2" />
+                <!-- Upper curved rim of bell mouth -->
+                <path d="M 106.2,122.2 Q 118,118.2 129.8,122.2" />
+                <!-- Lower curved rim of bell mouth (segmented like real MX-900 LCD) -->
+                <path d="M 106.2,122.2 Q 106.8,124.8 109.2,125.8" />
+                <path d="M 112.2,126.8 Q 118,128.2 123.8,126.8" />
+                <path d="M 129.8,122.2 Q 129.2,124.8 126.8,125.8" />
+                <!-- Alternating clapper tongue segments (left vs right inside bell mouth) -->
+                <path class="bell-clapper-l" d="M 110.8,122.4 L 116.8,122.4 C 116.5,125.2 112.4,125.6 110.8,122.4 Z" />
+                <path class="bell-clapper-r" d="M 119.2,122.4 L 125.2,122.4 C 123.6,125.6 119.5,125.2 119.2,122.4 Z" />
               </g>
 
               <!-- 4. Night Armed Crescent Moon -->
@@ -873,30 +866,26 @@ class MicronMX900Card extends HTMLElement {
               <g id="iconLock" class="lcd-icon lock-state-open" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <title>Armed Lock Status</title>
                 <!-- Closed shackle (armed) -->
-                <path class="lock-shackle-closed" d="M 169.5,113 L 169.5,106.5 A 5.5,5.5 0 0 1 180.5,106.5 L 180.5,113" />
+                <path class="lock-shackle-closed" d="M 169.5,113 L 169.5,106 A 5.5,5.5 0 0 1 180.5,106 L 180.5,113" />
                 <!-- Open shackle (disarmed) -->
                 <path class="lock-shackle-open" d="M 178.5,113 L 178.5,105.5 A 5.5,5.5 0 0 1 188.5,105.5 L 188.5,108.5" />
-                <!-- Lock body -->
-                <rect x="165.5" y="113" width="19" height="15" rx="2.2" />
+                <!-- Crisp rectangular lock body -->
+                <rect x="166" y="113" width="18" height="15" rx="0.8" />
                 <!-- Keyhole -->
-                <circle class="solid" cx="175" cy="119" r="2.1" />
-                <line x1="175" y1="120.5" x2="175" y2="124.5" stroke-width="2.2" />
+                <circle class="solid" cx="175" cy="119" r="2.2" />
+                <line x1="175" y1="120.5" x2="175" y2="124.8" stroke-width="2.3" />
               </g>
 
-              <!-- 6. 2x2 Partition Grid (A B / C D) -->
+              <!-- 6. 2x2 Partition Grid (always present; C & D simply stay off on 8-zone panels) -->
               <g id="partGrid">
                 <title>Armed Partitions</title>
-                <rect class="part-grid-lines" x="196" y="99" width="37" height="29" rx="1.5" />
+                <rect class="part-grid-lines" x="196" y="99" width="37" height="29" rx="0.8" />
                 <line class="part-grid-lines" x1="214.5" y1="99" x2="214.5" y2="128" />
                 <line class="part-grid-lines" x1="196" y1="113.5" x2="233" y2="113.5" />
                 <text id="partA" class="part-letter" x="205.25" y="106.6">A</text>
                 <text id="partB" class="part-letter" x="223.75" y="106.6">B</text>
-                ${
-                  showC
-                    ? `<text id="partC" class="part-letter" x="205.25" y="121.1">C</text>
-                       <text id="partD" class="part-letter" x="223.75" y="121.1">D</text>`
-                    : ""
-                }
+                <text id="partC" class="part-letter" x="205.25" y="121.1">C</text>
+                <text id="partD" class="part-letter" x="223.75" y="121.1">D</text>
               </g>
             </g>
 
@@ -1132,16 +1121,16 @@ class MicronMX900Card extends HTMLElement {
       wrap.classList.toggle("offline", !model.available || !model.connected);
     }
 
-    // Update zone tiles
-    for (let i = 1; i <= model.zonesCount; i += 1) {
+    // Update all 16 zone tiles on the unified MX-900 LCD (9-16 stay off in 8-zone mode)
+    for (let i = 1; i <= 16; i += 1) {
       const tile = root.querySelector(`.zone-tile[data-zone="${i}"]`);
       if (!tile) continue;
-      const zMode = model.zones[String(i)] || "off";
+      const zMode = i <= model.zonesCount ? model.zones[String(i)] || "off" : "off";
       this._setSegClass(tile, zMode);
       const titleEl = tile.querySelector("title");
       const name = model.zoneNames[String(i)] || `Zone ${i}`;
       if (titleEl) {
-        titleEl.textContent = `${name}: ${zMode}`;
+        titleEl.textContent = i <= model.zonesCount ? `${name}: ${zMode}` : `Zone ${i} (unused on 8-zone)`;
       }
     }
 
@@ -1181,10 +1170,13 @@ class MicronMX900Card extends HTMLElement {
       }
     }
 
-    // Update 2x2 partition letters A..D
-    const parts = model.zonesCount === 16 ? ["A", "B", "C", "D"] : ["A", "B"];
-    for (const p of parts) {
-      this._setSegClass(root.getElementById(`part${p}`), model.partitions[p] || "off");
+    // Update all 2x2 partition letters A..D (C & D stay off in 8-zone mode)
+    for (const p of ["A", "B", "C", "D"]) {
+      const pMode =
+        model.zonesCount === 8 && (p === "C" || p === "D")
+          ? "off"
+          : model.partitions[p] || "off";
+      this._setSegClass(root.getElementById(`part${p}`), pMode);
     }
 
     // Optional footer controls
@@ -1328,11 +1320,11 @@ class MicronMX900CardEditor extends HTMLElement {
         </label>
 
         <label>
-          Panel LCD Layout
+          Panel Type
           <select data-field="panel_type">
             <option value="auto" ${(cfg.panel_type || "auto") === "auto" ? "selected" : ""}>Auto-detect (8-zone / 16-zone)</option>
-            <option value="8zone" ${cfg.panel_type === "8zone" ? "selected" : ""}>8-Zone (single row 1–8)</option>
-            <option value="16zone" ${cfg.panel_type === "16zone" ? "selected" : ""}>16-Zone (two rows 1–16)</option>
+            <option value="8zone" ${cfg.panel_type === "8zone" ? "selected" : ""}>8-Zone (Z8020C — zones 1–8, A/B)</option>
+            <option value="16zone" ${cfg.panel_type === "16zone" ? "selected" : ""}>16-Zone (Z16040C — zones 1–16, A–D)</option>
           </select>
         </label>
 

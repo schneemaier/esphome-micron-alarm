@@ -8,8 +8,8 @@ Custom Home Assistant integration for **Micron SCORPION** alarm panels (`8-zone 
 - **Native `alarm_control_panel` Entity** — Exposes `disarmed`, `armed_away`, `armed_night`, and `triggered` states, tracks 2 Hz blinking indicators (`off` / `on` / `blinking`), and supports arming/disarming with configurable key templates (`{code}#`, `F1`, `F2`, `F3`, etc.).
 - **Bundled Interactive MX-900 Lovelace Card (`custom:micron-mx900-card`)** — Automatically served and registered by the integration (no manual Lovelace resource entry needed):
   - Authentic SVG Micron MX-900 faceplate with translucent silver upper hood, `micron` wordmark, backlit cyan/teal LCD, and backlit lime-green oval keys (`1–9`, `*`, `0`, `#`, `F1–F3`).
-  - Automatic **8-zone** (single row `1–8`, `A/B`) and **16-zone** (two rows `1–16`, `A/B/C/D`) LCD layout with ghost inactive segments and live blinking animation.
-  - Verified status icons: AC Plug (blinks on battery), Fault `!`, ringing Alarm Bell, Night Moon, Open/Closed/Alarm Padlock, and `2×2` Partition Grid.
+  - Unified **MX-900 2×8 LCD screen** (`1–8` / `9–16` + `2×2` `A/B/C/D` grid) shared across both 8-zone and 16-zone panels (unused zones `9–16` and partitions `C/D` remain off on 8-zone panels), with subtle ghost segments and live blinking animation.
+  - Verified status icons: AC Plug (blinks on battery), Fault `!`, stationary Alarm Bell with alternating left/right clapper tongue, Night Moon, Open/Closed/Alarm Padlock, and `2×2` Partition Grid.
   - Visual Lovelace Card Editor with theme switcher (`Classic Cyan` / `Soft Teal`), `Direct` vs `Buffered` PIN entry mode, recent keypad history bar, and optional piezo click sound.
 - **Service `micron_alarm.send_keys`** — Transmit any key or sequence (`"1234#"`, `"F1"`, `"F2"`, `"F3"`, `"*"`, `"#"`) from automations or scripts.
 

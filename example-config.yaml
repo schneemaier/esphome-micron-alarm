@@ -30,8 +30,9 @@ logger:
   # logs:
   #   binary_sensor: INFO
 
-# Enable Home Assistant API
+# Enable Home Assistant API (reboot_timeout: 0s prevents rebooting every 15 min when no HA client is connected)
 api:
+  reboot_timeout: 0s
 
 ota:
   platform: esphome
