@@ -1,5 +1,6 @@
 #pragma once
 
+#include "esphome/core/defines.h"
 #include "esphome/core/component.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/switch/switch.h"
@@ -235,6 +236,8 @@ namespace esphome
       void set_data_(const MicronPacket &packet);
     };
 
+    class MicronWebHandler;
+
     class MicronComponent : public PollingComponent
     {
     public:
@@ -297,6 +300,7 @@ namespace esphome
       void set_partition_enabled(uint8_t index, bool enabled);
       void reset_partition_mask();
       uint8_t get_partition_mask() const { return partition_mask_; }
+      uint8_t get_default_partition_mask() const { return default_partition_mask_; }
       bool is_partition_enabled(uint8_t index) const {
         return index < 4 && ((partition_mask_ >> index) & 1U) != 0;
       }
@@ -306,6 +310,8 @@ namespace esphome
       void write(uint8_t command);
       void write(std::vector<uint8_t> commands);
       void press(const std::string &keys);
+      size_t format_web_state_json(char *buf, size_t buf_size, const char *device_name,
+                                   bool ota_enabled, uint32_t free_heap);
 
       // ========== INTERNAL METHODS ==========
       // (In most use cases you won't need these)
@@ -316,8 +322,10 @@ namespace esphome
       float get_setup_priority() const override;
     protected:
       void apply_partition_mask_(uint8_t mask, bool save_to_flash);
+      void setup_web_ui_();
 
       MicronStore store_;
+      MicronWebHandler *web_handler_{nullptr};
       InternalGPIOPin *pin_clock_{nullptr};
       InternalGPIOPin *pin_data_{nullptr};
       InternalGPIOPin *pin_data_out_{nullptr};

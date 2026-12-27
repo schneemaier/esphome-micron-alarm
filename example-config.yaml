@@ -36,11 +36,17 @@ api:
   # reboot_timeout: 0s
 
 ota:
-  platform: esphome
+  - platform: esphome
+  - platform: web_server   # Enables firmware upload from the top-right OTA card in the Web UI
 
 web_server:
   version: 3
   port: 80
+  # Serve the built-in offline Micron MX-900 Web UI (~12 KB gzipped PROGMEM, zero CDN requests)
+  # directly at http://<device-ip>/. Remove js_url/css_url to keep ESPHome's default UI at /
+  # (the MX-900 UI remains accessible at http://<device-ip>/micron either way).
+  js_url: "/micron/ui.js"
+  css_url: ""
   sorting_groups:
     - id: sorting_group_keypad
       name: "Keypad Controls"

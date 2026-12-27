@@ -44,6 +44,7 @@ CONF_KEYPAD_PARTITION_A = "keypad_partition_a"
 CONF_KEYPAD_PARTITION_B = "keypad_partition_b"
 CONF_KEYPAD_PARTITION_C = "keypad_partition_c"
 CONF_KEYPAD_PARTITION_D = "keypad_partition_d"
+CONF_WEB_UI = "web_ui"
 
 CONF_PRESS_KEYS = "keys"
 
@@ -150,6 +151,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Required(CONF_DATA_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
             cv.Optional(CONF_SIREN_IN_PIN): cv.All(pins.internal_gpio_input_pin_schema),
             cv.Optional(CONF_SIREN_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
+            cv.Optional(CONF_WEB_UI, default=True): cv.boolean,
             cv.Optional(CONF_KEYPAD_PARTITIONS, default=0x0F): _validate_keypad_partitions,
             cv.Optional(CONF_KEYPAD_PARTITION_A): switch.switch_schema(
                 MicronPartitionSwitch,
@@ -337,6 +339,9 @@ async def to_code(config):
     if CONF_SIREN_OUT_PIN in config:
         pin_siren_out = await gpio_pin_expression(config[CONF_SIREN_OUT_PIN])
         cg.add(var.set_pin_siren_out(pin_siren_out))
+
+    if not config[CONF_WEB_UI]:
+        cg.add_define("MICRON_DISABLE_WEB_UI")
 
     cg.add(var.set_default_partition_mask(config[CONF_KEYPAD_PARTITIONS]))
     cg.add(var.set_preference_hash(_fnv1a_32(f"micron_keypad_partitions:{config[CONF_ID]}")))

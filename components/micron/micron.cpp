@@ -548,6 +548,130 @@ namespace esphome
       this->write(keys_to_commands(keys));
     }
 
+    static size_t append_json_escaped_(char *dst, size_t dst_size, size_t pos, const char *src) {
+      if (src == nullptr || dst_size == 0) return pos;
+      for (; *src != '\0' && pos + 2 < dst_size; ++src) {
+        const char c = *src;
+        if (c == '"' || c == '\\') {
+          if (pos + 3 >= dst_size) break;
+          dst[pos++] = '\\';
+          dst[pos++] = c;
+        } else if (static_cast<unsigned char>(c) >= 0x20U) {
+          dst[pos++] = c;
+        }
+      }
+      dst[pos < dst_size ? pos : dst_size - 1] = '\0';
+      return pos;
+    }
+
+    size_t MicronComponent::format_web_state_json(char *buf, size_t buf_size, const char *device_name,
+                                                  bool ota_enabled, uint32_t free_heap) {
+      if (buf == nullptr || buf_size == 0) return 0;
+
+      uint8_t board_type;
+      uint32_t raw_status;
+      uint32_t raw_blinking;
+      uint8_t part_armed;
+      uint8_t part_blinking;
+      uint32_t sf16[4];
+      uint32_t last_packet_ms;
+      uint32_t packets;
+      uint32_t glitches;
+      uint32_t commands_sent;
+      {
+        InterruptLock lock;
+        board_type = this->store_.alarm_board_type;
+        raw_status = this->store_.status;
+        raw_blinking = this->store_.blinking_status;
+        part_armed = this->store_.part16_armed;
+        part_blinking = this->store_.part16_blinking;
+        for (uint8_t i = 0; i < 4; i++) {
+          sf16[i] = this->store_.sf16_status[i];
+        }
+        last_packet_ms = this->store_.last_packet_ms;
+        packets = this->store_.packets_received;
+        glitches = this->store_.glitches;
+        commands_sent = this->store_.commands_sent;
+      }
+
+      const uint32_t now_ms = millis();
+      const bool connected = (board_type != MICRON_TYPE_UNKNOWN) &&
+                             ((now_ms - last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS);
+      const int siren_val = (this->pin_siren_ != nullptr)
+                                ? (this->pin_siren_->digital_read() ? 1 : 0)
+                                : -1;
+
+      char kp_buf[96];
+      char kh_buf[112];
+      size_t kp_pos = 0;
+      size_t kh_pos = 0;
+      kp_buf[0] = '\0';
+      kh_buf[0] = '\0';
+      char tmp[8];
+      for (uint8_t i = 0; i < this->keypad_history_count_; i++) {
+        const uint8_t cmd = this->keypad_history_[i];
+        const char *kstr = command_to_key_str(cmd, tmp, sizeof(tmp));
+        if (kp_pos < sizeof(kp_buf) - 1) {
+          int w = snprintf(kp_buf + kp_pos, sizeof(kp_buf) - kp_pos, "%s%s", i > 0 ? " " : "", kstr);
+          if (w > 0) kp_pos += static_cast<size_t>(w) < sizeof(kp_buf) - kp_pos ? static_cast<size_t>(w) : sizeof(kp_buf) - 1 - kp_pos;
+        }
+        if (kh_pos < sizeof(kh_buf) - 1) {
+          int w = snprintf(kh_buf + kh_pos, sizeof(kh_buf) - kh_pos, "%s0x%02x", i > 0 ? " " : "", cmd);
+          if (w > 0) kh_pos += static_cast<size_t>(w) < sizeof(kh_buf) - kh_pos ? static_cast<size_t>(w) : sizeof(kh_buf) - 1 - kh_pos;
+        }
+      }
+
+      int n = snprintf(
+          buf, buf_size,
+          "{\"ok\":%u,\"bt\":%u,\"st\":%" PRIu32 ",\"bl\":%" PRIu32
+          ",\"pa\":%u,\"pb\":%u,\"sf\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
+          "],\"pm\":%u,\"dpm\":%u,\"sr\":%d,\"pk\":%" PRIu32 ",\"gl\":%" PRIu32
+          ",\"cs\":%" PRIu32 ",\"up\":%" PRIu32 ",\"hp\":%" PRIu32 ",\"ota\":%u,\"nm\":\"",
+          connected ? 1U : 0U,
+          static_cast<unsigned>(board_type),
+          connected ? raw_status : 0U,
+          connected ? raw_blinking : 0U,
+          connected ? static_cast<unsigned>(part_armed & 0x0FU) : 0U,
+          connected ? static_cast<unsigned>(part_blinking & 0x0FU) : 0U,
+          connected ? sf16[0] : 0U,
+          connected ? sf16[1] : 0U,
+          connected ? sf16[2] : 0U,
+          connected ? sf16[3] : 0U,
+          static_cast<unsigned>(this->partition_mask_ & 0x0FU),
+          static_cast<unsigned>(this->default_partition_mask_ & 0x0FU),
+          siren_val,
+          packets,
+          glitches,
+          commands_sent,
+          static_cast<uint32_t>(now_ms / 1000U),
+          free_heap,
+          ota_enabled ? 1U : 0U);
+      size_t pos = (n > 0 && static_cast<size_t>(n) < buf_size) ? static_cast<size_t>(n) : (buf_size - 1);
+      pos = append_json_escaped_(buf, buf_size, pos, device_name ? device_name : "");
+      if (pos + 8 < buf_size) {
+        int m = snprintf(buf + pos, buf_size - pos, "\",\"kp\":\"");
+        if (m > 0) pos += static_cast<size_t>(m) < buf_size - pos ? static_cast<size_t>(m) : buf_size - 1 - pos;
+      }
+      pos = append_json_escaped_(buf, buf_size, pos, kp_buf);
+      if (pos + 8 < buf_size) {
+        int m = snprintf(buf + pos, buf_size - pos, "\",\"kh\":\"");
+        if (m > 0) pos += static_cast<size_t>(m) < buf_size - pos ? static_cast<size_t>(m) : buf_size - 1 - pos;
+      }
+      pos = append_json_escaped_(buf, buf_size, pos, kh_buf);
+      if (pos + 2 < buf_size) {
+        buf[pos++] = '"';
+        buf[pos++] = '}';
+        buf[pos] = '\0';
+      } else {
+        buf[buf_size - 1] = '\0';
+      }
+      return pos;
+    }
+
+#if !defined(USE_WEBSERVER) || defined(MICRON_DISABLE_WEB_UI)
+    void MicronComponent::setup_web_ui_() {}
+#endif
+
     void MicronComponent::setup()
     {
       ESP_LOGCONFIG(TAG, "Setting up Micron...");
@@ -579,6 +703,9 @@ namespace esphome
       }
 
       this->store_.setup(this->pin_clock_, this->pin_data_, this->pin_data_out_);
+#if defined(USE_WEBSERVER) && !defined(MICRON_DISABLE_WEB_UI)
+      this->defer([this]() { this->setup_web_ui_(); });
+#endif
       ESP_LOGCONFIG(TAG, "Setting up Micron...COMPLETED");
     }
 

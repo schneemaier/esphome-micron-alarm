@@ -147,11 +147,37 @@ micron:
     name: "Status"
 ```
 
+### Built-in MX-900 ESPHome Web UI
+
+When `web_server:` is enabled, the component automatically registers an embedded, 100% offline **MX-900 Web UI** (~12.1 KB gzipped in `PROGMEM`, compared to ~78 KB for ESPHome's built-in v3 `local: true` bundle — keeping total ESP8266 flash usage well below 50%):
+
+- **Top-left:** Authentic interactive **MX-900 Keypad** with live 2×8 LCD (`Zones 1–16`, AC/Battery plug, Fault `!`, animated ringing Bell, Night Moon, Open/Closed/Alarm Padlock, 2×2 `A/B/C/D` partition grid), working backlit keypad buttons (`1–9`, `*`, `0`, `#`, `F1–F3`), quick key-sequence box, and recent keypad history (`TXT` / `HEX`).
+- **Top-right:** **OTA Firmware Update** panel (drag-and-drop `.bin` flashing via `POST /update` with live progress bar and automatic reconnect), persistent **16-Zone Keypad Partitions (DIP 1–4)** toggles + Reset, and live bus/system diagnostics.
+- **Bottom (full width):** Real-time color-coded **ESPHome Logs** console streamed via `/events` SSE with search filter, auto-scroll, pause, clear, copy, and `.log` download.
+
+To serve the MX-900 Web UI directly at `http://<device-ip>/` (with zero external internet requests) and enable browser OTA updates:
+
+```yaml
+ota:
+  - platform: esphome
+  - platform: web_server
+
+web_server:
+  version: 3
+  port: 80
+  js_url: "/micron/ui.js"
+  css_url: ""
+```
+
+- Even without changing `js_url:` / `css_url:`, the MX-900 UI is always available at `http://<device-ip>/micron`.
+- Respects `web_server: auth:` automatically via ESPHome's `WebServerBase` middleware.
+- To omit the ~12 KB asset from flash entirely, set `web_ui: false` under `micron:`.
+
 ### Reconfiguring 16-Zone Partitions via ESPHome Web UI
 
-On 16-zone panels, the `keypad_partition_a` .. `keypad_partition_d` switches act like the 4 DIP switches on the back of a physical MX-900 keypad:
+On 16-zone panels, the `keypad_partition_a` .. `keypad_partition_d` switches (and the DIP 1–4 toggles in the MX-900 Web UI) act like the 4 DIP switches on the back of a physical MX-900 keypad:
 - Toggling any switch in the **ESPHome Web UI** (or Home Assistant) immediately updates the transmitted `C8..C11` partition mask and flushes it to flash (`restore_from_flash: true`), so your selection survives reboots and power loss.
-- Calling `id(alarm1).reset_partition_mask()` (included as a **Reset Keypad Partitions** button in [`example-config.yaml`](example-config.yaml)) restores and saves the YAML `keypad_partitions:` default.
+- Calling `id(alarm1).reset_partition_mask()` (or clicking **Reset** in the MX-900 Web UI / **Reset Keypad Partitions** in [`example-config.yaml`](example-config.yaml)) restores and saves the YAML `keypad_partitions:` default.
 - You can also set the full 4-bit mask programmatically via `id(alarm1).set_partition_mask(0x0F)`.
 
 ### Sending Keypad Commands
@@ -168,7 +194,7 @@ On 16-zone panels, the `keypad_partition_a` .. `keypad_partition_d` switches act
       id(alarm1).write(micron::MICRON_KEYPAD_F1);
   ```
 
-See [`example-config.yaml`](example-config.yaml) for a complete ready-to-flash configuration including **ESPHome Web Server v3**, **16-Zone Keypad Partitions (DIP 1–4)** switches + Reset button, a **Keypad Command** text input box, and all **15 individual keypad buttons** (`1–9`, `*`, `0`, `#`, `F1`, `F2`, `F3`).
+See [`example-config.yaml`](example-config.yaml) for a complete ready-to-flash configuration including the embedded **MX-900 Web UI**, **Web Server OTA**, **16-Zone Keypad Partitions (DIP 1–4)** switches + Reset button, a **Keypad Command** text input box, and all **15 individual keypad buttons** (`1–9`, `*`, `0`, `#`, `F1`, `F2`, `F3`).
 
 ---
 
