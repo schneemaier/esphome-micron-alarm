@@ -16,7 +16,7 @@ ESPHome custom component, Home Assistant integration (with interactive MX-900 Lo
 | [`components/micron/`](components/micron/) | ESPHome external component (tested with **ESPHome 2026.12+** on ESP8266 Arduino). Uses a **single interrupt pin (`clock_pin` with `INTERRUPT_ANY_EDGE`)** — no second clock pin is required. |
 | [`custom_components/micron_alarm/`](custom_components/micron_alarm/) | HACS-compatible **Home Assistant custom integration** (`alarm_control_panel`) with an auto-registered interactive **MX-900 Lovelace SVG card** (`custom:micron-mx900-card`) supporting both 8-zone and 16-zone LCD layouts. |
 | [`mx900-tester/`](mx900-tester/) | Standalone 1 MB ESP8266 **MX-900 Panel Emulator & Protocol Tester** (zero external libraries, Web UI + Serial console) for bench testing a disconnected MX-900 keypad in both 24-bit and 40-bit modes, including dual-edge RX capture (`C0..C7` + `C8..C11`). |
-| [`micron-8z-programmer/`](micron-8z-programmer/) | Standalone ESP8266 **8-Zone (`Z8020C`) Settings Programmer** to read/export all 178 panel settings to CSV, write factory defaults, program from CSV, and run non-programming utilities (event history `80#`, faults `89#`, clock, auto-arm, quick controls). |
+| [`micron-8z-programmer/`](micron-8z-programmer/) | Standalone 1 MB ESP8266 **8-Zone (`Z8020C`) & 16-Zone (`Z16040C`) Settings Programmer** — auto-detects 24-bit/40-bit buses, reads/exports all settings (`178` 8-zone / `396` 16-zone) to CSV, writes factory defaults or CSV configs, and runs non-programming utilities (event history, tamper/faults recall, clock, auto-arm/disarm, quick controls). |
 
 ---
 
@@ -183,12 +183,13 @@ It provides:
 
 ---
 
-## Standalone 8-Zone Settings Programmer (`micron-8z-programmer/`)
+## Standalone 8-Zone & 16-Zone Settings Programmer (`micron-8z-programmer/`)
 
-For `Micron SCORPION Z8020C` 8-zone panels, [`micron-8z-programmer/`](micron-8z-programmer/) provides a standalone ESP8266 Web UI tool to:
-- Read and export all 178 panel programming locations to CSV.
-- Restore factory defaults (with optional dialer/reporting disable) or batch-program settings from a user-uploaded CSV.
-- Run non-programming utilities (event history `80#`, system faults `89#`, date/time, auto-arm, quick controls) without entering programming mode.
+For both **`Micron SCORPION Z8020C`** (8-zone, 24-bit) and **`Micron SCORPION Z16040C`** (16-zone, 40-bit) panels, [`micron-8z-programmer/`](micron-8z-programmer/) provides a standalone 1 MB ESP8266 Web UI tool (zero external libraries) to:
+- Auto-detect 24-bit (8-zone) vs. 40-bit (16-zone) buses with live zone/status LEDs and configurable 16-zone `DIP 1–4` partition checkboxes.
+- Read and export all programming locations (`178` on 8-zone / `396` on 16-zone) to CSV.
+- Restore factory defaults (with optional dialer disable and installer-code/lockout protection) or batch-program settings from a user-uploaded CSV.
+- Run non-programming utilities without entering programming mode: event history (`80#` / `*80`), tamper recall (`*81`), system faults (`89#` / `*83`), clock (`Hold-6` / `*50`), auto-arm (`Hold-7` / `*51`), auto-disarm (`*52`), abort dialer (`Hold-0` / `*59`), and quick standby controls.
 
 ---
 

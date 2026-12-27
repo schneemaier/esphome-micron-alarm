@@ -1,6 +1,6 @@
 // ============================================================================
-// Micron 8-Zone (SCORPION Z8020C / Z6020C / Z4120C) Standalone Settings
-// Reader & Writer for ESP8266 (Wemos D1 Mini — 1 MB or 4 MB Flash)
+// Micron 8-Zone (Z8020C) & 16-Zone (Z16040C) Standalone Settings Programmer
+// & Diagnostic Tool for ESP8266 (Wemos D1 Mini — 1 MB or 4 MB Flash)
 // ============================================================================
 // Wiring (identical to main ESPHome Schematic.png):
 //   D1 (GPIO5)  -> Bus CLOCK IN  (inverted: true)
@@ -8,6 +8,7 @@
 //   D5 (GPIO14) -> Bus DATA OUT  (NPN open-collector driver, non-inverted)
 //   GND         -> Alarm panel GND
 //
+// Auto-detects 24-bit (8-zone Z8020C) vs 40-bit (16-zone Z16040C) panels.
 // No external libraries required — uses only standard ESP8266 Arduino core.
 // Default AP Web UI: http://192.168.4.1  (SSID: Micron-8Z-Prog / Pass: micron1234)
 // ============================================================================
@@ -17,6 +18,7 @@
 
 #include "micron_bus.h"
 #include "z8020_map.h"
+#include "z16040_map.h"
 #include "prog_engine.h"
 #include "web_ui.h"
 
@@ -86,28 +88,6 @@ static uint8_t parse_hex_u8(const String &s, uint8_t fallback) {
   return static_cast<uint8_t>(v);
 }
 
-static void format_raw_leds(const LocDef &loc, const uint8_t *raw_buf, bool is_unread,
-                            char *out, size_t out_sz) {
-  if (is_unread) {
-    snprintf(out, out_sz, "-");
-    return;
-  }
-  if (loc.type == LOC_LED || loc.length == 1) {
-    snprintf(out, out_sz, "0x%02x", raw_buf[loc.offset]);
-    return;
-  }
-  // For multi-digit HEX fields, print up to first 4 raw LED bytes (plus "..." if Loc 0 > 4)
-  uint8_t show = (loc.length <= 4) ? loc.length : 4;
-  size_t pos = 0;
-  for (uint8_t i = 0; i < show && pos + 6 < out_sz; i++) {
-    pos += static_cast<size_t>(snprintf(out + pos, out_sz - pos, "%s0x%02x",
-                                        (i > 0 ? ";" : ""), raw_buf[loc.offset + i]));
-  }
-  if (loc.length > 4 && pos + 4 < out_sz) {
-    snprintf(out + pos, out_sz - pos, ";..");
-  }
-}
-
 static void send_json_ok(bool ok, const char *err_msg = nullptr) {
   char buf[192];
   if (ok) {
@@ -127,6 +107,7 @@ static void handle_root() {
 }
 
 static void handle_status() {
+  programmer.sync_panel_type();
   BusSnapshot b = bus.snapshot();
   const ProgProgress &j = programmer.progress();
   const ProgConfig &c = programmer.cfg;
@@ -136,26 +117,35 @@ static void handle_status() {
   json_escape(j.message, msg_esc, sizeof(msg_esc));
   json_escape(j.probe_result, probe_esc, sizeof(probe_esc));
 
-  char out[1280];
+  char out[1536];
   snprintf(out, sizeof(out),
-           "{\"bus\":{\"conn\":%s,\"bits\":%u,\"raw\":%u,\"solid\":%u,\"blink\":%u,"
-           "\"cmd\":%u,\"sniff\":%u,\"pkts\":%lu,\"gl\":%lu,\"sent\":%lu},"
+           "{\"panel\":\"%s\",\"loc_count\":%u,"
+           "\"bus\":{\"conn\":%s,\"bits\":%u,\"raw\":%lu,\"solid\":%lu,\"blink\":%lu,"
+           "\"pa\":%u,\"pb\":%u,\"pmask\":%u,\"cmd\":%u,\"sniff\":%u,\"ext\":%u,"
+           "\"pkts\":%lu,\"gl\":%lu,\"sent\":%lu},"
            "\"job\":{\"type\":%u,\"run\":%s,\"done\":%s,\"abort\":%s,\"err\":%s,"
            "\"idx\":%u,\"done_n\":%u,\"total\":%u,\"addr\":%u,\"dig\":%u,\"digs\":%u,"
            "\"read_n\":%u,\"wr_n\":%u,\"unch_n\":%u,\"ver_n\":%u,\"skip_n\":%u,\"err_n\":%u,"
            "\"rev\":%lu,\"has_read\":%s,\"up_n\":%u,\"msg\":\"%s\",\"probe\":\"%s\"},"
            "\"hist\":{\"n\":%u,\"rev\":%lu},"
            "\"flt\":{\"has\":%s,\"mask\":%u,\"rev\":%lu},"
+           "\"tmp\":{\"has\":%s,\"mask\":%u,\"rev\":%lu},"
            "\"cfg\":{\"gap\":%u,\"settle\":%u,\"hold\":%u,\"vprog\":%s,\"vwr\":%s,\"keep160\":%s,"
-           "\"fast0\":%s,\"nodial\":%s,\"allow410\":%s,\"c_er\":%u,\"c_a\":%u,\"c_b\":%u,\"c_c\":%u,"
-           "\"c_d\":%u,\"c_e\":%u,\"c_f\":%u}}",
+           "\"fast0\":%s,\"nodial\":%s,\"allow410\":%s,\"pmask\":%u,"
+           "\"c_er\":%u,\"c_a\":%u,\"c_10\":%u,\"c_b\":%u,\"c_c\":%u,\"c_d\":%u,\"c_e\":%u,\"c_f\":%u}}",
+           programmer.is_16zone() ? "16z" : "8z",
+           programmer.loc_count(),
            b.connected ? "true" : "false",
            b.detected_bits,
-           b.raw_status,
-           b.solid_status,
-           b.blinking_status,
+           static_cast<unsigned long>(b.raw_status),
+           static_cast<unsigned long>(b.solid_status),
+           static_cast<unsigned long>(b.blinking_status),
+           b.part16_armed,
+           b.part16_blinking,
+           b.partition_mask,
            b.last_cmd,
            b.last_nonzero_cmd,
+           b.last_nonzero_ext,
            static_cast<unsigned long>(b.packets),
            static_cast<unsigned long>(b.glitches),
            static_cast<unsigned long>(b.commands_sent),
@@ -186,6 +176,9 @@ static void handle_status() {
            programmer.has_faults() ? "true" : "false",
            programmer.faults_mask(),
            static_cast<unsigned long>(programmer.faults_rev()),
+           programmer.has_tamper() ? "true" : "false",
+           programmer.tamper_mask(),
+           static_cast<unsigned long>(programmer.tamper_rev()),
            c.key_gap_ms,
            c.settle_ms,
            c.hold_frames,
@@ -195,8 +188,10 @@ static void handle_status() {
            c.fast_phone_list ? "true" : "false",
            c.disable_dialer_361 ? "true" : "false",
            c.allow_410_lockout ? "true" : "false",
+           b.partition_mask,
            c.combos.erase_1_3,
            c.combos.hex_a,
+           c.combos.hex_10,
            c.combos.hex_b,
            c.combos.hex_c,
            c.combos.hex_d,
@@ -207,6 +202,10 @@ static void handle_status() {
 }
 
 static void handle_rows() {
+  programmer.sync_panel_type();
+  PanelType pt = programmer.active_panel();
+  uint16_t nloc = programmer.loc_count();
+
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "application/json", "");
   server.sendContent("[");
@@ -224,10 +223,9 @@ static void handle_rows() {
   char up_val[72];
   char raw_s[32];
 
-  for (uint16_t i = 0; i < Z8020_LOC_COUNT; i++) {
-    LocDef loc = get_loc_def(i);
-    strncpy_P(name_tmp, loc.name, sizeof(name_tmp) - 1);
-    name_tmp[sizeof(name_tmp) - 1] = '\0';
+  for (uint16_t i = 0; i < nloc; i++) {
+    LocDef loc = get_loc_def_panel(pt, i);
+    format_loc_name_panel(pt, loc, name_tmp, sizeof(name_tmp));
     json_escape(name_tmp, name_esc, sizeof(name_esc));
 
     strncpy_P(def_val, loc.def_val, sizeof(def_val) - 1);
@@ -237,14 +235,14 @@ static void handle_rows() {
     if (unread) {
       cur_val[0] = '\0';
     } else {
-      format_loc_value(loc, cur, cur_val, sizeof(cur_val));
+      format_loc_value_panel(pt, loc, cur, cur_val, sizeof(cur_val));
     }
 
-    format_raw_leds(loc, raw, unread, raw_s, sizeof(raw_s));
+    format_raw_leds_panel(pt, loc, raw, unread, raw_s, sizeof(raw_s));
 
     bool has_up = programmer.is_row_in_upload(i);
     if (has_up) {
-      format_loc_value(loc, up, up_val, sizeof(up_val));
+      format_loc_value_panel(pt, loc, up, up_val, sizeof(up_val));
       snprintf(chunk, sizeof(chunk),
                "%s[%u,\"%s\",%u,\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",%u]",
                (i > 0 ? "," : ""),
@@ -282,10 +280,20 @@ static void handle_rows() {
 }
 
 static void stream_csv(bool use_defaults) {
-  server.sendHeader("Content-Disposition",
-                    use_defaults
-                      ? "attachment; filename=\"micron_8zone_defaults.csv\""
-                      : "attachment; filename=\"micron_8zone_settings.csv\"");
+  programmer.sync_panel_type();
+  PanelType pt = programmer.active_panel();
+  bool is16 = (pt == PANEL_16ZONE);
+  uint16_t nloc = programmer.loc_count();
+
+  const char *disp;
+  if (is16) {
+    disp = use_defaults ? "attachment; filename=\"micron_16zone_defaults.csv\""
+                        : "attachment; filename=\"micron_16zone_settings.csv\"";
+  } else {
+    disp = use_defaults ? "attachment; filename=\"micron_8zone_defaults.csv\""
+                        : "attachment; filename=\"micron_8zone_settings.csv\"";
+  }
+  server.sendHeader("Content-Disposition", disp);
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/csv; charset=utf-8", "");
   server.sendContent("address,type,length,name,value,default_value,raw_leds\r\n");
@@ -300,15 +308,16 @@ static void stream_csv(bool use_defaults) {
   char def_s[16];
   char raw_s[32];
 
-  for (uint16_t i = 0; i < Z8020_LOC_COUNT; i++) {
-    LocDef loc = get_loc_def(i);
-    strncpy_P(name_tmp, loc.name, sizeof(name_tmp) - 1);
-    name_tmp[sizeof(name_tmp) - 1] = '\0';
+  for (uint16_t i = 0; i < nloc; i++) {
+    LocDef loc = get_loc_def_panel(pt, i);
+    format_loc_name_panel(pt, loc, name_tmp, sizeof(name_tmp));
     strncpy_P(def_s, loc.def_val, sizeof(def_s) - 1);
     def_s[sizeof(def_s) - 1] = '\0';
 
     if (use_defaults) {
-      if (loc.addr == 361 && programmer.cfg.disable_dialer_361) {
+      bool erase_dial = programmer.cfg.disable_dialer_361 &&
+                        ((!is16 && loc.addr == 361) || (is16 && (loc.addr == 40 || loc.addr == 46)));
+      if (erase_dial) {
         val_s[0] = '\0';
       } else {
         strncpy(val_s, def_s, sizeof(val_s) - 1);
@@ -320,9 +329,9 @@ static void stream_csv(bool use_defaults) {
       if (unread) {
         val_s[0] = '\0';
       } else {
-        format_loc_value(loc, cur, val_s, sizeof(val_s));
+        format_loc_value_panel(pt, loc, cur, val_s, sizeof(val_s));
       }
-      format_raw_leds(loc, raw, unread, raw_s, sizeof(raw_s));
+      format_raw_leds_panel(pt, loc, raw, unread, raw_s, sizeof(raw_s));
     }
 
     snprintf(line, sizeof(line), "%u,%s,%u,\"%s\",%s,%s,%s\r\n",
@@ -386,7 +395,6 @@ static void handle_upload_chunk() {
 }
 
 static void handle_upload_done() {
-  // Also support raw text/csv POST body (if not multipart)
   if (server.hasArg("plain") && programmer.upload_row_count() == 0 && g_last_up_res.parsed_rows == 0) {
     const String &body = server.arg("plain");
     if (body.length() > 0) {
@@ -468,7 +476,7 @@ static void handle_history() {
   server.send(200, "application/json", "");
   server.sendContent("[");
 
-  const uint8_t *hz = programmer.history_zones();
+  const uint16_t *hz = programmer.history_zones();
   uint8_t n = programmer.history_count();
   char chunk[24];
   for (uint8_t i = 0; i < n; i++) {
@@ -481,27 +489,30 @@ static void handle_history() {
 }
 
 static void handle_history_csv() {
-  server.sendHeader("Content-Disposition", "attachment; filename=\"micron_8zone_history.csv\"");
+  bool is16 = programmer.is_16zone();
+  server.sendHeader("Content-Disposition",
+                    is16 ? "attachment; filename=\"micron_16zone_history.csv\""
+                         : "attachment; filename=\"micron_8zone_history.csv\"");
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/csv; charset=utf-8", "");
   server.sendContent("event_number,zones,raw_mask\r\n");
 
-  const uint8_t *hz = programmer.history_zones();
+  const uint16_t *hz = programmer.history_zones();
   uint8_t n = programmer.history_count();
-  char line[64];
-  char zbuf[32];
+  uint8_t zmax = is16 ? 16 : 8;
+  char line[96];
+  char zbuf[64];
   for (uint8_t i = 0; i < n; i++) {
-    uint8_t m = hz[i];
+    uint16_t m = hz[i];
     size_t pos = 0;
     zbuf[0] = '\0';
-    for (uint8_t b = 0; b < 8; b++) {
+    for (uint8_t b = 0; b < zmax; b++) {
       if ((m & (1U << b)) != 0) {
-        if (pos > 0 && pos + 2 < sizeof(zbuf)) zbuf[pos++] = ' ';
-        if (pos + 2 < sizeof(zbuf)) zbuf[pos++] = static_cast<char>('1' + b);
+        pos += static_cast<size_t>(snprintf(zbuf + pos, sizeof(zbuf) - pos, "%s%u",
+                                            (pos > 0 ? " " : ""), static_cast<unsigned>(b + 1)));
       }
     }
-    zbuf[pos] = '\0';
-    snprintf(line, sizeof(line), "%u,\"%s\",0x%02x\r\n",
+    snprintf(line, sizeof(line), is16 ? "%u,\"%s\",0x%04x\r\n" : "%u,\"%s\",0x%02x\r\n",
              static_cast<unsigned>(i + 1), zbuf, static_cast<unsigned>(m));
     server.sendContent(line);
   }
@@ -515,6 +526,12 @@ static void handle_read_history() {
   if (max_ev > Z8020Programmer::MAX_HISTORY_EVENTS) max_ev = Z8020Programmer::MAX_HISTORY_EVENTS;
   bool stop_empty = (server.arg("stop_empty") != "0");
   bool ok = programmer.start_read_history(static_cast<uint8_t>(max_ev), stop_empty, err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
+static void handle_read_tamper() {
+  char err[128]{};
+  bool ok = programmer.start_read_tamper(err, sizeof(err));
   send_json_ok(ok, err);
 }
 
@@ -537,6 +554,14 @@ static void handle_set_auto_arm() {
   String code = server.arg("code");
   String hhmm = server.arg("hhmm");
   bool ok = programmer.start_set_auto_arm(code.c_str(), hhmm.c_str(), err, sizeof(err));
+  send_json_ok(ok, err);
+}
+
+static void handle_set_auto_disarm() {
+  char err[128]{};
+  String code = server.arg("code");
+  String hhmm = server.arg("hhmm");
+  bool ok = programmer.start_set_auto_disarm(code.c_str(), hhmm.c_str(), err, sizeof(err));
   send_json_ok(ok, err);
 }
 
@@ -574,6 +599,15 @@ static void handle_config() {
     int v = server.arg("hold").toInt();
     if (v >= 40 && v <= 150) c.hold_frames = static_cast<uint8_t>(v);
   }
+  if (server.hasArg("pmask")) {
+    int v = server.arg("pmask").toInt();
+    if (v >= 0 && v <= 15) bus.set_partition_mask(static_cast<uint8_t>(v));
+  }
+  if (server.hasArg("panel")) {
+    String p = server.arg("panel");
+    if (p == "16" || p == "16z") programmer.set_manual_panel(PANEL_16ZONE);
+    else if (p == "8" || p == "8z") programmer.set_manual_panel(PANEL_8ZONE);
+  }
   if (server.hasArg("vprog"))    c.verify_prog_mode        = (server.arg("vprog") == "1");
   if (server.hasArg("vwr"))      c.verify_writes           = (server.arg("vwr") == "1");
   if (server.hasArg("keep160"))  c.preserve_installer_code = (server.arg("keep160") == "1");
@@ -583,6 +617,7 @@ static void handle_config() {
 
   if (server.hasArg("c_er")) c.combos.erase_1_3 = parse_hex_u8(server.arg("c_er"), c.combos.erase_1_3);
   if (server.hasArg("c_a"))  c.combos.hex_a     = parse_hex_u8(server.arg("c_a"),  c.combos.hex_a);
+  if (server.hasArg("c_10")) c.combos.hex_10    = parse_hex_u8(server.arg("c_10"), c.combos.hex_10);
   if (server.hasArg("c_b"))  c.combos.hex_b     = parse_hex_u8(server.arg("c_b"),  c.combos.hex_b);
   if (server.hasArg("c_c"))  c.combos.hex_c     = parse_hex_u8(server.arg("c_c"),  c.combos.hex_c);
   if (server.hasArg("c_d"))  c.combos.hex_d     = parse_hex_u8(server.arg("c_d"),  c.combos.hex_d);
@@ -607,7 +642,7 @@ static void handle_send_key() {
     send_json_ok(false, "Invalid hex keycode.");
     return;
   }
-  bool ok = bus.send_key(k, 2);
+  bool ok = bus.send_key(k, 0);
   send_json_ok(ok, ok ? nullptr : "Bus TX busy.");
 }
 
@@ -643,36 +678,39 @@ static void setup_wifi() {
 void setup() {
   Serial.begin(115200);
   delay(100);
-  Serial.println("\n=== Micron 8-Zone (Z8020C) Settings Programmer ===");
-  Serial.printf("Locations mapped: %u (%u bytes)\n", Z8020_LOC_COUNT, Z8020_BUF_SIZE);
+  Serial.println("\n=== Micron 8-Zone (Z8020C) & 16-Zone (Z16040C) Settings Programmer ===");
+  Serial.printf("8-Zone mapped: %u locs (%u B) | 16-Zone mapped: %u locs (%u B)\n",
+                Z8020_LOC_COUNT, Z8020_BUF_SIZE, Z16040_LOC_COUNT, Z16040_BUF_SIZE);
 
   bus.begin(PIN_CLK, PIN_DATA_IN, PIN_DATA_OUT, CLK_INVERTED, DATA_IN_INVERTED, DATA_OUT_INVERTED);
   programmer.begin(&bus);
 
   setup_wifi();
 
-  server.on("/",                   HTTP_GET,  handle_root);
-  server.on("/api/status",         HTTP_GET,  handle_status);
-  server.on("/api/rows",           HTTP_GET,  handle_rows);
-  server.on("/api/history",        HTTP_GET,  handle_history);
-  server.on("/export.csv",         HTTP_GET,  handle_export_csv);
-  server.on("/defaults.csv",       HTTP_GET,  handle_defaults_csv);
-  server.on("/history.csv",        HTTP_GET,  handle_history_csv);
-  server.on("/api/upload_csv",     HTTP_POST, handle_upload_done, handle_upload_chunk);
-  server.on("/api/read_all",       HTTP_POST, handle_read_all);
-  server.on("/api/write_defaults", HTTP_POST, handle_write_defaults);
-  server.on("/api/write_csv",      HTTP_POST, handle_write_csv);
-  server.on("/api/probe_read",     HTTP_POST, handle_probe_read);
-  server.on("/api/probe_write",    HTTP_POST, handle_probe_write);
-  server.on("/api/read_history",   HTTP_POST, handle_read_history);
-  server.on("/api/read_faults",    HTTP_POST, handle_read_faults);
-  server.on("/api/set_clock",      HTTP_POST, handle_set_clock);
-  server.on("/api/set_auto_arm",   HTTP_POST, handle_set_auto_arm);
-  server.on("/api/abort_comms",    HTTP_POST, handle_abort_comms);
-  server.on("/api/user_cmd",       HTTP_POST, handle_user_cmd);
-  server.on("/api/abort",          HTTP_POST, handle_abort);
-  server.on("/api/config",         HTTP_POST, handle_config);
-  server.on("/api/send_key",       HTTP_POST, handle_send_key);
+  server.on("/",                    HTTP_GET,  handle_root);
+  server.on("/api/status",          HTTP_GET,  handle_status);
+  server.on("/api/rows",            HTTP_GET,  handle_rows);
+  server.on("/api/history",         HTTP_GET,  handle_history);
+  server.on("/export.csv",          HTTP_GET,  handle_export_csv);
+  server.on("/defaults.csv",        HTTP_GET,  handle_defaults_csv);
+  server.on("/history.csv",         HTTP_GET,  handle_history_csv);
+  server.on("/api/upload_csv",      HTTP_POST, handle_upload_done, handle_upload_chunk);
+  server.on("/api/read_all",        HTTP_POST, handle_read_all);
+  server.on("/api/write_defaults",  HTTP_POST, handle_write_defaults);
+  server.on("/api/write_csv",       HTTP_POST, handle_write_csv);
+  server.on("/api/probe_read",      HTTP_POST, handle_probe_read);
+  server.on("/api/probe_write",     HTTP_POST, handle_probe_write);
+  server.on("/api/read_history",    HTTP_POST, handle_read_history);
+  server.on("/api/read_tamper",     HTTP_POST, handle_read_tamper);
+  server.on("/api/read_faults",     HTTP_POST, handle_read_faults);
+  server.on("/api/set_clock",       HTTP_POST, handle_set_clock);
+  server.on("/api/set_auto_arm",    HTTP_POST, handle_set_auto_arm);
+  server.on("/api/set_auto_disarm", HTTP_POST, handle_set_auto_disarm);
+  server.on("/api/abort_comms",     HTTP_POST, handle_abort_comms);
+  server.on("/api/user_cmd",        HTTP_POST, handle_user_cmd);
+  server.on("/api/abort",           HTTP_POST, handle_abort);
+  server.on("/api/config",          HTTP_POST, handle_config);
+  server.on("/api/send_key",        HTTP_POST, handle_send_key);
   server.onNotFound([]() { server.send(404, "text/plain", "Not Found"); });
   server.begin();
   Serial.println("HTTP server started on port 80.");

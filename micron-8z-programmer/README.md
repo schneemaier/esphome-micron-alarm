@@ -1,31 +1,47 @@
-# Micron 8-Zone (Z8020C) Standalone Settings Programmer
+# Micron 8-Zone (Z8020C) & 16-Zone (Z16040C) Standalone Settings Programmer
 
-Standalone **Arduino ESP8266** firmware (no ESPHome, no third-party libraries, fits in **1 MB or 4 MB flash**) with an offline Web UI to **read, export to CSV, factory-reset, and write settings** on the **8-zone Micron SCORPION** alarm panel (`Z8020C` / `Z6020C` / `Z4120C`) directly over the 4-wire keypad bus.
+Standalone **Arduino ESP8266** firmware (no ESPHome, no third-party libraries, fits in **1 MB or 4 MB flash**) with an offline Web UI to **auto-detect, read, export to CSV, factory-reset, and write settings** on both **8-zone (`Z8020C` / `Z6020C` / `Z4120C`, 24-bit bus)** and **16-zone (`Z16040C`, 40-bit bus)** Micron SCORPION alarm panels directly over the 4-wire keypad bus.
 
 ## Features
 
+### Auto-Detection & Live Bus Monitor
+- Automatically locks onto **24-bit (`Z8020C` 8-zone)** or **40-bit (`Z16040C` 16-zone)** frames (and auto-resets if hot-swapped between panels).
+- Live Zone LED monitor (`1–8` on 8-zone; `1–16` on 16-zone) plus real-time panel status icons (`S1/A`, `AC`, `S2/B`, `BAT` on 8-zone; Partitions `A–D`, `AC`, `FAULT`, `BELL`, `NIGHT` on 16-zone).
+- **16-Zone Keypad Partitions (`DIP 1–4`):** Checkboxes in the Web UI configure the 4-bit MX-900 partition mask transmitted on cycles `C8..C11` (`0xF` = all 4 partitions `A–D` by default).
+- **Offline Preview Mode:** When disconnected from a bus, toggle between **8-Zone (`Z8020C`)** and **16-Zone (`Z16040C`)** in the header to inspect tables or download default CSV templates for either panel.
+
 ### Panel Utilities (No Programming Mode Required)
 Available directly from the Web UI without entering Installer Programming Mode:
-- **Alarm Event History (`80#`) & CSV Export:** Reads up to 128 stored alarm events (newest first) by stepping through the panel's recall memory (`80#`, then `#`, exiting with `*`), displays triggered zones live, stops automatically after 3 consecutive empty slots (configurable), and provides a **Download History CSV** (`micron_8zone_history.csv`) button.
-- **System Status / Faults Recall (`89#`):** Reads and decodes all 7 Z8020C system fault LEDs (`LED 1` Panic/Fire/Med, `LED 2` Battery, `LED 3` AC Mains, `LED 4` Comms/Dialer, `LED 5` Phone Line, `LED 6` Aux Overload, `LED 7` Siren Fault) and exits cleanly with `*`.
-- **Set Panel Clock (`[Hold-6] <Master Code> # <HHMM> #`):** Sets the 24-hour panel clock using your Master User Code, with a one-click **Now** button to fill your browser's current local time.
-- **Set / Disable Auto-Arm Time (`[Hold-7] <Master Code> # <HHMM> #`):** Programs daily auto-arming time or disables it (`9999`).
-- **Abort Active Dialer / Clear Reporting Queue (`[Hold-0] <Master Code> #`):** Stops an active dialer call attempt and clears queued reports.
-- **Quick Standby Controls:** Arm/Disarm (`<User Code> #`), Smoke Detector Reset (`7#`), Toggle Chime Area A/B (`71#` / `72#`), Quick Arm Area A/B (`1#` / `2#`), Instant Night Arm Area A/B (`81#` / `82#`), Delayed Night Arm Area A/B (`91#` / `92#`), and Force Modem Answer (`99#`). *(Panic/Fire/Medical triggers are intentionally omitted for safety.)*
+
+| Utility | 8-Zone (`Z8020C`) | 16-Zone (`Z16040C`) |
+|---|---|---|
+| **Alarm Event History** (up to 128 events + CSV export) | `80#` (Zones 1–8) | `*80` (Zones 1–16) |
+| **Zone Tamper Recall** | — | `*81` (Zones 1–16) |
+| **System Status / Faults Recall** | `89#` (LEDs 1–7) | `*83` (LEDs 1–8, incl. Duress) |
+| **Set Panel Clock (24h)** | `[Hold-6] <Master> # <HHMM> #` | `*50 <Master> # <HHMM> #` |
+| **Set / Disable Auto-Arm Time** | `[Hold-7] <Master> # <HHMM> #` | `*51 <Master> # <HHMM> #` |
+| **Set / Disable Auto-Disarm Time** | — | `*52 <Master> # <HHMM> #` |
+| **Abort Dialer / Clear Queue** | `[Hold-0] <Master> #` | `*59 <Master> #` |
+| **Quick Standby Controls** | `7#`, `99#`, `71#`/`72#`, `1#`/`2#`, `81#`/`82#`, `91#`/`92#`, `<Code>#` | `*77`, `*00`, `*71`–`*74`, `1#`–`4#`/`9#`, `*91`–`*94`, `*96`–`*99`, `<Code>#` |
+
+*(Panic/Fire/Medical triggers are intentionally omitted for safety.)*
 
 ### Installer Programming Mode (Settings Backup, Defaults & CSV)
-- **Administrator Password Required:** Every Read, Write, Default Reset, and Probe action requires the 4-digit Installer / Programming Code (`Programozói kód`, Location `160`, factory default `0000`) entered in the Web UI, and verifies that the panel actually enters Programming Address Mode (`S1` solid) before touching any location.
-- **Read All 178 Settings & Export CSV:** Reads all programmable Z8020C locations (`0`–`482`, skipping reserved/spare slots), streams each decoded setting and raw LED bitmask live to the Web UI table as it is read, and unlocks a **Download CSV** button (`micron_8zone_settings.csv`).
-- **Write Built-in Factory Defaults:** Resets every Z8020C setting to the manual's factory defaults using read-before-write diffing (only modifies locations that differ) and optional readback verification.
-- **Write Defaults / Settings from User CSV:** Upload a previously exported or hand-edited CSV file via the Web UI (drag-and-drop or file picker), inspect live diffs against current panel values, and choose either:
-  - **Write Defaults Based on CSV (All 178):** writes the CSV values and resets any omitted locations to built-in factory defaults.
-  - **Write Only CSV Rows:** updates only the addresses listed in the uploaded CSV.
+- **Administrator Password Required:**
+  - **8-Zone (`Z8020C`):** 4-digit Installer Code (`Loc 160`, default `0000`), enters via `<code> # #`, verifies `S1` solid (`Address Mode`) and `S1` blinking (`Data Mode`).
+  - **16-Zone (`Z16040C`):** 2–8 digit Installer Code (`Loc 300`, default `0000`), enters via `<code> #`, verifies `AC=OFF & Fault=OFF` (`Address Mode`) and `AC=OFF & Fault=ON` (`Data Mode`).
+- **Read All Settings & Export CSV:**
+  - **8-Zone:** Reads all **178** Z8020C addresses (`0`–`482`) and exports `micron_8zone_settings.csv`.
+  - **16-Zone:** Reads all **396** Z16040C addresses (`1`–`661`) and exports `micron_16zone_settings.csv`.
+  - Streams each decoded value and raw LED bitmask live to the Web UI table as locations are read.
+- **Write Built-in Factory Defaults:** Resets every mapped location to the manual's factory defaults with optional readback verification.
+- **Write Defaults / Settings from User CSV:** Upload an exported or hand-edited CSV file (drag-and-drop or file picker), review live diffs, and choose **Write Defaults Based on CSV (All)** or **Write Only CSV Rows**.
 - **Safety Protections:**
-  - **Preserve Installer Code (`Loc 160`)** enabled by default during writes/resets so you don't accidentally overwrite your admin code.
-  - **Disable Phone Dialer (`Loc 361`)** enabled by default on factory defaults / omitted CSV rows — erases Call Attempts (`Loc 361`, manual default `8`) so the dialer relay does not click repeatedly after an alarm or disarm when no phone line is connected.
-  - **Emergency Programming Lockout Guard (`Loc 410` LED 3)** prevents clearing the `1+3` power-up recovery flag unless explicitly enabled in Advanced settings.
-  - **STOP / Exit** button aborts any active job and exits recall (`*`) or programming mode (`* * *`) cleanly back to standby.
-- **Diagnostics & Calibration:** Live Zone 1–8 / S1 / AC / S2 / BAT LED monitor, **Single-Address Probe Read/Write**, live physical keypad sniffer, adjustable hold-down duration (`Hold frames`, default `85` ≈ 2.7 s), and editable hex scan codes for two-key combos (`1+3` Erase and `*+1`..`*+5` Hex `B`–`F`).
+  - **Preserve Installer Code** enabled by default (`Loc 160` on 8-zone / `Loc 300` on 16-zone).
+  - **Disable Phone Dialer on Defaults** enabled by default (`Loc 361` erased on 8-zone; `Loc 18 = 0` and `Loc 40` / `Loc 46` erased on 16-zone) so panels without a phone line do not click the dialer relay.
+  - **Factory-Reset Lockout Guard:** Prevents clearing `Loc 410` LED 3 on 8-zone or setting `Loc 661` LED 4 on 16-zone unless explicitly unlocked in Advanced settings.
+  - **STOP / Exit** button aborts any active job and cleanly returns to Standby (`*` or `* * *`).
+- **Diagnostics & Calibration:** **Single-Address Probe Read/Write** (reports raw 16-bit zone LEDs and full bus word), live physical keypad sniffer (including 16-zone `C8..C11` DIP mask), adjustable key gap / settle / hold timing, and editable hex scan codes for two-key combinations (`1+3`, `*+0`..`*+5`).
 
 ---
 
@@ -40,9 +56,9 @@ Uses the **exact same Wemos D1 Mini interface circuit** as the main ESPHome sche
 | `D5` (`GPIO14`) | `DATA_OUT` | non-inverted | Open-collector NPN driver pulling `DATA` low |
 | `GND` | `GND` | — | Common ground with alarm panel |
 
-> **Important:** Ensure the alarm panel is **disarmed** before starting any read or write operation, and keep any connected keypads untouched while a job is running.
+> **Important:** Ensure the alarm panel is **disarmed** before starting any read or write operation, and keep physical keypads untouched while a job is running.
 >
-> **Siren Output Caution (`Loc 426` LED 4):** Check Location `426` LED 4 before writing factory defaults if your panel drives **8 Ω horn speakers** vs. a **12 V self-driven siren**. The Hungarian manual defaults `Loc 426` to all OFF (`12 V` siren); the English v1.2 manual defaults LED 4 ON (horn speaker wail). Read & export your current settings first so you have a full backup!
+> **8-Zone Siren Output Caution (`Loc 426` LED 4):** Check Location `426` LED 4 before writing factory defaults on Z8020C if your panel drives **8 Ω horn speakers** vs. a **12 V self-driven siren**. Always run **Read All Settings → Download CSV** first as a backup!
 
 ---
 
@@ -52,23 +68,18 @@ Exported and downloadable template CSVs use 7 columns:
 
 ```csv
 address,type,length,name,value,default_value,raw_leds
-0,HEX,64,"Phone Number List & Formats",,,-
-64,HEX,4,"User 1 Code",1234,1234,0x01;0x02;0x03;0x04
-160,HEX,4,"Installer Code",0000,0000,0x0a;0x0a;0x0a;0x0a
-348,HEX,1,"Area A Exit Delay (x10s)",6,6,0x06
-360,HEX,1,"Rings Before Answer (1-15)",F,F,0x0f
-374,LED,1,"Area A Zones",12345678,12345678,0xff
-410,LED,1,"Misc System Settings",235,235,0x16
+1,HEX,20,"Phone 1 Number",,,-
+18,HEX,1,"Last Phone # for Reporting (0=Off)",0,0,0x00
+300,HEX,8,"Installer Code",0000,0000,0x00;0x00;0x00;0x00;..
+400,LED,1,"User 1 Partitions (A-D)",1,1,0x01
+467,LED,1,"Zone 1 Options A (LED 1-8)",126,126,0x23
+605,HEX,1,"Area A Exit Delay (x10s)",6,6,0x06
+661,LED,1,"System Options (LED1=50Hz, LED4=Lockout)",1,1,0x01
 ```
 
-- **`HEX` values (`0`–`373`):**
-  - `1`–`9` = digits `1`–`9`
-  - `0` (or `A`) = digit `0` (stored as `10` / `0x0A` on Z8020C)
-  - `B`, `C`, `D`, `E`, `F` = `*+1` (`11`), `*+2` (`12`), `*+3` (`13`), `*+4` (`14`), `*+5` (`15`)
-  - Empty (or `-` / `_`) = Erased (`1+3`)
-  - For 1-digit fields (`316`–`373`), decimal `10`–`15` is also accepted on upload and converted automatically to `0`/`B`–`F`.
-- **`LED` values (`374`–`482`):**
-  - List of active LED numbers `1`–`8`, e.g., `12345678`, `235`, `246`, or empty/`none` for all OFF. Hex masks (`0x16`) are also accepted on upload.
+- **8-Zone (`Z8020C`) `HEX` values:** `1`–`9` = digits `1`–`9`, `0`/`A` = `0` (`0x0A`), `B`–`F` = `*+1`..`*+5` (`11`–`15`), empty/`-`/`_` = erased (`1+3`).
+- **16-Zone (`Z16040C`) `HEX` values:** `0`–`9` = digits `0`–`9`, `A`–`F` = `*+0`..`*+5` (`10`–`15`), empty/`-`/`_` = erased (`[Hold-0]`).
+- **`LED` values (both panels):** Active LED numbers `1`–`8` (e.g. `1234`, `158`, `126`), empty/`none` for all OFF, or hex mask (`0x23`).
 - Minimal 2-column (`address,value`) and 3-column (`address,name,value`) CSVs are also accepted on upload.
 
 ---
@@ -108,6 +119,6 @@ If you have not already installed `arduino-cli` and the ESP8266 core, see [`../m
 
 ## First-Run Tip
 Before running a full write on a live panel:
-1. Enter your 4-digit **Administrator Password** and click **Read All Settings from Panel** → **Download CSV** to save a complete backup.
-2. Open **Advanced → Single-Address Probe** and verify one known location (e.g., `348` Area A Exit Delay or `374` Area A Zones).
-3. If your CSV uses hex digits `B`–`F` or erasing (`1+3`), press `1+3` (while disarmed/in programming mode) on a physical keypad and confirm **Sniffed Key** matches the default `0x58` in the calibration box (adjust if your keypad reports a different code).
+1. Confirm the top badge shows **`8-Zone Z8020C Ready (24-bit)`** or **`16-Zone Z16040C Ready (40-bit)`** (on 16-zone, verify the DIP 1–4 partition checkboxes match the partitions you want to access).
+2. Open **Advanced → Single-Address Probe** and run **Probe Read** on a known location (e.g. `348` or `374` on 8-zone; `400`, `605`, or `661` on 16-zone) to confirm clean Address/Data Mode transitions and LED readback.
+3. Click **Read All Settings from Panel → Download CSV** to save a complete backup before writing any changes.
