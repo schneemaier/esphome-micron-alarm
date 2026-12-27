@@ -192,6 +192,16 @@ namespace esphome
       this->commands_sent++;
     }
 
+    uint8_t MicronStore::drain_commands(uint8_t *out, uint8_t max_len) {
+      uint8_t count = 0;
+      while (count < max_len && this->command_ring_tail_ != this->command_ring_head_) {
+        out[count++] = this->command_ring_[this->command_ring_tail_];
+        this->command_ring_tail_ =
+            static_cast<uint8_t>((this->command_ring_tail_ + 1U) % COMMAND_RING_SIZE);
+      }
+      return count;
+    }
+
     void IRAM_ATTR MicronStore::interrupt(MicronStore *arg) {
       uint32_t now_us = micros();
       bool clock_active = arg->pin_clock_.digital_read();
@@ -307,9 +317,22 @@ namespace esphome
     }
 
     void IRAM_ATTR MicronStore::set_data_(const MicronPacket &packet) {
-      // Every keypress is sent twice consecutively; confirm 2 matching command frames
-      if (this->has_pending_command_ && packet.command == this->pending_command_) {
-        this->command = packet.command;
+      // Confirm non-zero keypresses across 2 consecutive matching frames to reject single-frame noise.
+      // Clear active command on a single clean 0x00 frame and push every confirmed press into the
+      // ISR ring buffer so fast repeated digits (e.g. 6 8 2 2 6 8 #) and brief loop() stalls never drop keys.
+      if (packet.command == 0x00) {
+        this->command = 0x00;
+        this->pending_command_ = 0x00;
+        this->has_pending_command_ = false;
+      } else if (this->has_pending_command_ && packet.command == this->pending_command_) {
+        if (packet.command != this->command) {
+          this->command = packet.command;
+          uint8_t next_head = static_cast<uint8_t>((this->command_ring_head_ + 1U) % COMMAND_RING_SIZE);
+          if (next_head != this->command_ring_tail_) {
+            this->command_ring_[this->command_ring_head_] = packet.command;
+            this->command_ring_head_ = next_head;
+          }
+        }
       } else {
         this->pending_command_ = packet.command;
         this->has_pending_command_ = true;
@@ -482,7 +505,8 @@ namespace esphome
     void MicronComponent::loop() {
       uint8_t board_type;
       uint8_t frame_size;
-      uint8_t command;
+      uint8_t new_cmds[MicronStore::COMMAND_RING_SIZE];
+      uint8_t new_cmd_count = 0;
       uint32_t raw_status;
       uint32_t raw_blinking;
       uint8_t raw_part_armed;
@@ -493,7 +517,7 @@ namespace esphome
         InterruptLock lock;
         board_type = this->store_.alarm_board_type;
         frame_size = this->store_.frame_size;
-        command = this->store_.command;
+        new_cmd_count = this->store_.drain_commands(new_cmds, MicronStore::COMMAND_RING_SIZE);
         raw_status = this->store_.status;
         raw_blinking = this->store_.blinking_status;
         raw_part_armed = this->store_.part16_armed;
@@ -658,14 +682,17 @@ namespace esphome
       }
       this->has_published_state_ = true;
 
-      if (this->command_dedupe_.next(command) && command != 0x00) {
-        if (this->keypad_history_count_ < MICRON_KEYPAD_HISTORY_LEN) {
-          this->keypad_history_[this->keypad_history_count_++] = command;
-        } else {
-          for (uint8_t i = 0; i < MICRON_KEYPAD_HISTORY_LEN - 1; i++) {
-            this->keypad_history_[i] = this->keypad_history_[i + 1];
+      if (new_cmd_count > 0) {
+        for (uint8_t k = 0; k < new_cmd_count; k++) {
+          uint8_t cmd = new_cmds[k];
+          if (this->keypad_history_count_ < MICRON_KEYPAD_HISTORY_LEN) {
+            this->keypad_history_[this->keypad_history_count_++] = cmd;
+          } else {
+            for (uint8_t i = 0; i < MICRON_KEYPAD_HISTORY_LEN - 1; i++) {
+              this->keypad_history_[i] = this->keypad_history_[i + 1];
+            }
+            this->keypad_history_[MICRON_KEYPAD_HISTORY_LEN - 1] = cmd;
           }
-          this->keypad_history_[MICRON_KEYPAD_HISTORY_LEN - 1] = command;
         }
 
         if (this->keypad_text_sensor_) {

@@ -185,8 +185,11 @@ namespace esphome
 
       volatile uint32_t last_packet_ms = 0;
 
+      static const uint8_t COMMAND_RING_SIZE = 32;
+
       void setup(InternalGPIOPin *pin_clock, InternalGPIOPin *pin_data, InternalGPIOPin *pin_data_out);
       void write(uint8_t command, uint8_t repeat = 1);
+      uint8_t drain_commands(uint8_t *out, uint8_t max_len);
       static void interrupt(MicronStore *arg);
 
       MicronDataProcessor processor_;
@@ -208,6 +211,9 @@ namespace esphome
       uint8_t filt_status_count_ = 0;
       uint8_t pending_command_ = 0;
       bool has_pending_command_ = false;
+      volatile uint8_t command_ring_[COMMAND_RING_SIZE]{};
+      volatile uint8_t command_ring_head_ = 0;
+      volatile uint8_t command_ring_tail_ = 0;
 
       // 16-zone 4-partition subframe aggregation (0=Part A, 1=Part B, 2=Part C, 3=Part D)
       uint32_t sf16_zones_[4]{0, 0, 0, 0};
@@ -338,7 +344,6 @@ namespace esphome
       binary_sensor::BinarySensor *night_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *test2_binary_sensor_{nullptr};
 
-      Deduplicator<uint8_t> command_dedupe_;
       Deduplicator<uint32_t> status_dedupe_;
 
       uint32_t last_command_ms_ = 0;
