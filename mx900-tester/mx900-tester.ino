@@ -67,6 +67,7 @@ static ESP8266WebServer g_server(80);
 // Keypad event history maintained in main loop for Web UI
 struct UiKeyEntry {
   uint8_t code;
+  uint8_t code_rise;
   uint8_t sf_idx;
   uint8_t sf_tag;
   uint8_t bits;
@@ -473,7 +474,7 @@ function render(force){
     ? lg.map(e=>{
         const dStr = e.d ? ('+'+e.d) : '--';
         const sfStr = (e.b===40 && e.s<4) ? (sfNames[e.s]+'(0x'+hexPad(e.t,2)+')') : '24b';
-        return 'F#'+e.f+' ('+dStr+') '+sfStr+' &rarr; 0x'+hexPad(e.c,2)+' ['+e.l+']';
+        return 'F#'+e.f+' ('+dStr+') '+sfStr+' &rarr; fall=0x'+hexPad(e.c,2)+' ['+e.l+'] rise=0x'+hexPad(e.r||0,2);
       }).reverse().join('<br>')
     : 'Raw current byte: 0x'+hexPad(st.rx_raw,2)+' — press a key on MX-900';
   const hitsEl = document.getElementById('rxSfHits');
@@ -873,13 +874,14 @@ static void send_state_json() {
     if (i > 0) json[pos++] = ',';
     int rem = cap - pos - 3;
     int w = snprintf(json + pos, static_cast<size_t>(rem),
-                     "{\"f\":%lu,\"d\":%lu,\"s\":%u,\"t\":%u,\"b\":%u,\"c\":%u,\"l\":\"%s\"}",
+                     "{\"f\":%lu,\"d\":%lu,\"s\":%u,\"t\":%u,\"b\":%u,\"c\":%u,\"r\":%u,\"l\":\"%s\"}",
                      static_cast<unsigned long>(g_ui_log[i].frame),
                      static_cast<unsigned long>(g_ui_log[i].delta),
                      g_ui_log[i].sf_idx,
                      g_ui_log[i].sf_tag,
                      g_ui_log[i].bits,
                      g_ui_log[i].code,
+                     g_ui_log[i].code_rise,
                      decode_keypad_code(g_ui_log[i].code));
     if (w <= 0 || w >= rem) break;
     pos += w;
@@ -1089,7 +1091,7 @@ static void drain_rx_ring() {
     g_has_last_rx_frame = true;
     g_last_rx_frame = ev.frame;
 
-    UiKeyEntry entry{ev.code, ev.sf_idx, ev.sf_tag, ev.bits, ev.frame, delta, millis()};
+    UiKeyEntry entry{ev.code, ev.code_rise, ev.sf_idx, ev.sf_tag, ev.bits, ev.frame, delta, millis()};
     if (g_ui_log_count < UI_LOG_SIZE) {
       g_ui_log[g_ui_log_count++] = entry;
     } else {
@@ -1098,16 +1100,16 @@ static void drain_rx_ring() {
     }
 
     if (ev.bits == 40 && ev.sf_idx < 4) {
-      Serial.printf("[KEYPAD RX] F#%lu (+%lu) %s(0x%02x): 0x%02x -> %s\n",
+      Serial.printf("[KEYPAD RX] F#%lu (+%lu) %s(0x%02x): fall=0x%02x (%s) rise=0x%02x\n",
                     static_cast<unsigned long>(ev.frame),
                     static_cast<unsigned long>(delta),
                     SF_NAMES[ev.sf_idx], ev.sf_tag,
-                    ev.code, decode_keypad_code(ev.code));
+                    ev.code, decode_keypad_code(ev.code), ev.code_rise);
     } else {
-      Serial.printf("[KEYPAD RX] F#%lu (+%lu) 24b: 0x%02x -> %s\n",
+      Serial.printf("[KEYPAD RX] F#%lu (+%lu) 24b: fall=0x%02x (%s) rise=0x%02x\n",
                     static_cast<unsigned long>(ev.frame),
                     static_cast<unsigned long>(delta),
-                    ev.code, decode_keypad_code(ev.code));
+                    ev.code, decode_keypad_code(ev.code), ev.code_rise);
     }
   }
 }

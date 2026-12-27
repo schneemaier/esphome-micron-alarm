@@ -54,11 +54,12 @@ struct BusConfig {
 };
 
 struct KeypadEvent {
-  uint8_t code;
-  uint8_t sf_idx;   // 0=SF0(B,0x80), 1=SF1(C,0x40), 2=SF2(D,0xC0), 3=SF3(A,0x00), 0xFF=24-bit
-  uint8_t sf_tag;   // Actual byte[2] & 0xC0 sent in this frame (0 in 24-bit)
-  uint8_t bits;     // Frame length (24 or 40)
-  uint32_t frame;   // 0-based frame index of this frame
+  uint8_t code;      // Captured on physical FALLING edges 0..7 (end of CLK HIGH)
+  uint8_t code_rise; // Captured on physical RISING edges 0..7 (end of CLK LOW)
+  uint8_t sf_idx;    // 0=SF0(B,0x80), 1=SF1(C,0x40), 2=SF2(D,0xC0), 3=SF3(A,0x00), 0xFF=24-bit
+  uint8_t sf_tag;    // Actual byte[2] & 0xC0 sent in this frame (0 in 24-bit)
+  uint8_t bits;      // Frame length (24 or 40)
+  uint32_t frame;    // 0-based frame index of this frame
 };
 
 struct BusStepResult {
@@ -78,6 +79,7 @@ struct BusEngine {
   volatile uint8_t active_bits = 40;
   volatile uint32_t active_word = 0;
   volatile uint8_t rx_shift = 0;
+  volatile uint8_t rx_shift_rise = 0;
 
   volatile uint32_t frame_count = 0;
   volatile uint8_t last_rx_raw = 0;
@@ -137,14 +139,14 @@ struct BusEngine {
       this->active_word = this->build_frame_word(this->frame_count);
       this->bit_idx = 0;
       this->rx_shift = 0;
+      this->rx_shift_rise = 0;
       this->phase = PHASE_CLK_FALL;
       // Immediately execute the first falling clock edge
     }
 
     if (this->phase == PHASE_CLK_FALL) {
       // Physical falling edge of CLK:
-      // For cycles 0..7 (Keypad -> Panel), the MX-900 drives each command bit on the
-      // preceding rising edge (R0..R6), so sample DATA_IN right before pulling CLK low.
+      // For cycles 0..7 (Keypad -> Panel), sample DATA_IN right before pulling CLK low (end of CLK HIGH).
       if (this->bit_idx < 8) {
         drive_data_one(false);
         bool bit_val = read_data_one();
@@ -163,8 +165,12 @@ struct BusEngine {
 
     if (this->phase == PHASE_CLK_RISE) {
       // Physical rising edge of CLK:
-      // Keypad updates its next command bit on rising edges 0..6 (and releases on 7),
-      // and samples our status bits on rising edges >= 8.
+      // Also sample DATA_IN right before releasing CLK high (end of CLK LOW) for cycles 0..7
+      // so we can see whether the MX-900 updates DATA on falling edges or rising edges.
+      if (this->bit_idx < 8) {
+        bool bit_val = read_data_one();
+        this->rx_shift_rise = static_cast<uint8_t>((this->rx_shift_rise << 1) | (bit_val ? 1 : 0));
+      }
       drive_clk_low(false);
       this->bit_idx++;
 
@@ -185,6 +191,7 @@ struct BusEngine {
     drive_data_one(false);
 
     uint8_t rx = this->rx_shift;
+    uint8_t rx_rise = this->rx_shift_rise;
     uint32_t cur_frame = this->frame_count;
     uint8_t cur_sf_idx = (this->active_bits == 40) ? static_cast<uint8_t>(cur_frame & 3UL) : 0xFF;
     uint8_t cur_sf_tag = (this->active_bits == 40)
@@ -195,7 +202,7 @@ struct BusEngine {
     res.frame_completed = true;
     res.rx_byte = rx;
 
-    if (rx != 0) {
+    if (rx != 0 || rx_rise != 0) {
       if (cur_sf_idx < 4) {
         this->rx_sf_hits[cur_sf_idx]++;
       }
@@ -206,7 +213,7 @@ struct BusEngine {
         uint8_t next_head = static_cast<uint8_t>((this->rx_ring_head + 1) % RX_RING_SIZE);
         if (next_head != this->rx_ring_tail) {
           this->rx_ring[this->rx_ring_head] =
-              KeypadEvent{rx, cur_sf_idx, cur_sf_tag, this->active_bits, cur_frame};
+              KeypadEvent{rx, rx_rise, cur_sf_idx, cur_sf_tag, this->active_bits, cur_frame};
           this->rx_ring_head = next_head;
         }
       }
