@@ -329,7 +329,7 @@ const L24 = [
   {name:'Byte 2 (bits 7..0)',  shift:0, labels:['Beep A','Zone A','Zone 6','Zone 5','Zone 4','Zone 3','Zone 2','Zone 1']}
 ];
 const L40 = [
-  {name:'Byte 1 (bits 31..24 — Unused + Partition Beeps)', shift:24, labels:['Unused','Unused','Unused','Unused','Beep D','Beep C','Beep B','Beep A']},
+  {name:'Byte 1 (bits 31..24 — Keypad DIP4..1 RX + Partition Beeps)', shift:24, labels:['DIP4 (Part D)','DIP3 (Part C)','DIP2 (Part B)','DIP1 (Part A)','Beep D','Beep C','Beep B','Beep A']},
   {name:'Byte 2 (bits 23..16 — Subframe + Icons)',         shift:16, labels:['SF1 (0x80)','SF0 (0x40)','AC / Bat','Bell/Alarm','Fault !','Arm/Lock','B2.1 (?)','Night/Moon']},
   {name:'Byte 3 (bits 15..8 — Zones 1..8 MSB-first)',      shift:8,  labels:['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5','Zone 6','Zone 7','Zone 8']},
   {name:'Byte 4 (bits 7..0 — Zones 9..16 MSB-first)',      shift:0,  labels:['Zone 9','Zone 10','Zone 11','Zone 12','Zone 13','Zone 14','Zone 15','Zone 16']}

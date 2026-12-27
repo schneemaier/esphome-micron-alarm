@@ -31,7 +31,9 @@ namespace esphome
     static const uint8_t MICRON_FRAME_SIZE_16ZONE = 40;
     static const uint8_t MICRON_PACKET_LEN_16ZONE = 5;
 
-    static const uint8_t MICRON_COMMAND_FRAME_SIZE = 8; // 8-bit commands written on first 8 cycles
+    static const uint8_t MICRON_COMMAND_FRAME_SIZE = 8;         // 8-zone: 8-bit command on cycles 0..7
+    static const uint8_t MICRON_COMMAND_FRAME_SIZE_16ZONE = 12; // 16-zone: 8-bit command (0..7) + 4-bit DIP/partition mask (8..11)
+    static const uint8_t MICRON16_DEFAULT_PARTITION_MASK = 0x0F; // bit3=DIP4/Part D, bit2=DIP3/Part C, bit1=DIP2/Part B, bit0=DIP1/Part A
     static const uint8_t MICRON_BYTE_COMMAND = 0;
     static const uint8_t MICRON_BYTE_DATA_1 = 1;
     static const uint8_t MICRON_BYTE_DATA_2 = 2;
@@ -77,8 +79,8 @@ namespace esphome
     static const uint32_t MICRON_BEEP_B_MASK = MICRON_KEY_BEEP_1_MASK;
 
     // 16-zone Z16040C verified masks (wire order: byte[1]<<24 | byte[2]<<16 | byte[3]<<8 | byte[4])
-    // byte[1] bits 3..0 (b27..b24): per-partition keypad beepers (solid tone while ON; panel pulses patterns)
-    // byte[1] bits 7..4 (b31..b28): unused on MX-900
+    // byte[1] bits 7..4 (b31..b28, C8..C11): Keypad -> Panel 4-bit DIP/partition mask [D, C, B, A]
+    // byte[1] bits 3..0 (b27..b24, C12..C15): Panel -> Keypad per-partition beepers [D, C, B, A]
     // byte[2] & 0xC0 (b23..b22): 4-partition subframe selector (00=Part A, 10=Part B, 01=Part C, 11=Part D)
     static const uint32_t MICRON16_BEEP_A_MASK    = 0x01000000UL; // b24: Partition A beeper
     static const uint32_t MICRON16_BEEP_B_MASK    = 0x02000000UL; // b25: Partition B beeper
@@ -132,9 +134,11 @@ namespace esphome
       void start_frame(ISRInternalGPIOPin *pin_data_out);
       void release_write(ISRInternalGPIOPin *pin_data_out);
       // Physical falling edge (clock_active == true): reads keypad command bits during cycles 0..7
-      bool on_falling_edge(bool data, ISRInternalGPIOPin *pin_data_out);
+      // and keeps data_out released once panel status cycles begin (cycle >= 8 on 8-zone, >= 12 on 16-zone).
+      bool on_falling_edge(bool data, uint8_t frame_size, ISRInternalGPIOPin *pin_data_out);
       // Physical rising edge (clock_active == false): writes 7-bit user command on cycles 0..6,
-      // releases data_out on cycle 7, and reads panel status bits on cycles >= 8.
+      // plus 4-bit DIP/partition mask on cycles 7..10 in 16-zone mode, releases data_out on cycle 7 (8-zone)
+      // or cycle 11 (16-zone), and reads status bits on cycles >= 8.
       // Returns true when frame_size cycles have completed.
       bool on_rising_edge(bool data, uint8_t frame_size, ISRInternalGPIOPin *pin_data_out, bool allow_write);
       uint8_t IRAM_ATTR bit_count() const { return this->cycle_; }
@@ -142,11 +146,13 @@ namespace esphome
       MicronPacket packet;
       volatile uint8_t command_out = 0;
       volatile uint8_t command_repeat = 0;
+      volatile uint8_t partition_mask_out = MICRON16_DEFAULT_PARTITION_MASK;
 
     protected:
       uint8_t buffer_[MICRON_PACKET_LEN_16ZONE]{0}; // reserved for the 16-zone version
       uint8_t cycle_ = 0;
       uint8_t active_command_ = 0;
+      uint8_t active_partition_mask_ = MICRON16_DEFAULT_PARTITION_MASK;
       bool writing_active_ = false;
     };
 

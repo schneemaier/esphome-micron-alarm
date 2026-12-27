@@ -84,6 +84,7 @@ namespace esphome
 
       if (this->command_repeat > 0) {
         this->active_command_ = this->command_out;
+        this->active_partition_mask_ = this->partition_mask_out & 0x0FU;
         this->writing_active_ = true;
       }
       pin_data_out->digital_write(false);
@@ -99,7 +100,8 @@ namespace esphome
       }
     }
 
-    bool IRAM_ATTR MicronDataProcessor::on_falling_edge(bool data, ISRInternalGPIOPin *pin_data_out) {
+    bool IRAM_ATTR MicronDataProcessor::on_falling_edge(bool data, uint8_t frame_size,
+                                                        ISRInternalGPIOPin *pin_data_out) {
       // Cycles 0..7 (Keypad -> Panel):
       // Keypad asserts each of the 7 command bits (0x40..0x01) on physical RISING edges 0..6,
       // so DATA is stable across the HIGH phase and sampled on physical FALLING edges 1..7
@@ -109,14 +111,30 @@ namespace esphome
           static_cast<uint8_t>((this->buffer_[MICRON_BYTE_COMMAND] << 1) | (data ? 1 : 0));
         return true;
       }
-      // Cycles >= 8 (Panel -> Keypad): keep data_out released while panel drives status bits
-      pin_data_out->digital_write(false);
+      // On 16-zone (40-bit), cycles 8..11 carry the keypad's 4-bit DIP/partition mask [D, C, B, A]
+      // asserted on rising edges 7..10; do not release data_out until panel cycles begin at cycle 12.
+      uint8_t cmd_cycles = (frame_size == MICRON_FRAME_SIZE_16ZONE)
+                               ? MICRON_COMMAND_FRAME_SIZE_16ZONE
+                               : MICRON_COMMAND_FRAME_SIZE;
+      if (this->cycle_ >= cmd_cycles) {
+        pin_data_out->digital_write(false);
+      }
       return false;
     }
 
     bool IRAM_ATTR MicronDataProcessor::on_rising_edge(bool data, uint8_t frame_size,
                                                        ISRInternalGPIOPin *pin_data_out,
                                                        bool allow_write) {
+      // Sample status/bus bits on rising edges >= 8 BEFORE updating data_out for the next cycle.
+      if (this->cycle_ >= MICRON_COMMAND_FRAME_SIZE && this->cycle_ < MICRON_FRAME_SIZE_16ZONE) {
+        uint8_t idx = this->cycle_ / 8;
+        this->buffer_[idx] = static_cast<uint8_t>((this->buffer_[idx] << 1) | (data ? 1 : 0));
+      }
+
+      uint8_t cmd_cycles = (frame_size == MICRON_FRAME_SIZE_16ZONE)
+                               ? MICRON_COMMAND_FRAME_SIZE_16ZONE
+                               : MICRON_COMMAND_FRAME_SIZE;
+
       if (this->cycle_ < (MICRON_COMMAND_FRAME_SIZE - 1)) {
         // Rising edges 0..6: drive the 7 keypad bits (0x40 down to 0x01) so the panel
         // samples them cleanly on the following physical falling edges 1..7.
@@ -127,8 +145,19 @@ namespace esphome
         } else {
           pin_data_out->digital_write(false);
         }
-      } else if (this->cycle_ == (MICRON_COMMAND_FRAME_SIZE - 1)) {
-        // Rising edge 7: release data_out before panel starts driving status on falling edge 8
+      } else if (this->cycle_ < (cmd_cycles - 1)) {
+        // 16-zone only — rising edges 7..10: drive the 4-bit keypad DIP/partition mask
+        // (bit 3 = DIP4/Part D down to bit 0 = DIP1/Part A) for falling edges 8..11.
+        if (allow_write && this->writing_active_) {
+          uint8_t bit_mask = static_cast<uint8_t>(1U << ((cmd_cycles - 2) - this->cycle_));
+          bool out_bit = (this->active_partition_mask_ & bit_mask) != 0;
+          pin_data_out->digital_write(out_bit);
+        } else {
+          pin_data_out->digital_write(false);
+        }
+      } else if (this->cycle_ == (cmd_cycles - 1)) {
+        // Rising edge 7 (8-zone) or rising edge 11 (16-zone): release data_out before the panel
+        // drives status/beeper bits on the next falling edge.
         pin_data_out->digital_write(false);
         if (this->writing_active_) {
           this->writing_active_ = false;
@@ -136,10 +165,6 @@ namespace esphome
             this->command_repeat--;
           }
         }
-      } else if (this->cycle_ < MICRON_FRAME_SIZE_16ZONE) {
-        // Rising edges 8..23 (8-zone) or 8..39 (16-zone): sample panel status bit
-        uint8_t idx = this->cycle_ / 8;
-        this->buffer_[idx] = static_cast<uint8_t>((this->buffer_[idx] << 1) | (data ? 1 : 0));
       }
 
       if (this->cycle_ < 255) {
@@ -153,7 +178,7 @@ namespace esphome
             (static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_1]) << 8) |
             static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_2]);
         } else {
-          // 16-zone Z16040C wire order: byte[1] (status/part) | byte[2] (SF+icons) | byte[3..4] (Z1..Z16 MSB-first)
+          // 16-zone Z16040C wire order: byte[1] (DIP mask + beeps) | byte[2] (SF+icons) | byte[3..4] (Z1..Z16 MSB-first)
           this->packet.status =
             (static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_1]) << 24) |
             (static_cast<uint32_t>(this->buffer_[MICRON_BYTE_DATA_2]) << 16) |
@@ -291,7 +316,7 @@ namespace esphome
         // Physical falling edge (logical HIGH with inverted: true):
         // Sample keypad command bits during cycles 0..7 (stable across preceding HIGH phase)
         bool data_bit = arg->pin_data_.digital_read();
-        if (arg->processor_.on_falling_edge(data_bit, &arg->pin_data_out_)) {
+        if (arg->processor_.on_falling_edge(data_bit, arg->frame_size, &arg->pin_data_out_)) {
           arg->bits_received++;
         }
       } else {
