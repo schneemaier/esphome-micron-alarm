@@ -54,8 +54,10 @@ struct BusConfig {
 };
 
 struct KeypadEvent {
-  uint8_t code;      // Captured on physical FALLING edges 0..7 (end of CLK HIGH)
-  uint8_t code_rise; // Captured on physical RISING edges 0..7 (end of CLK LOW)
+  uint8_t code;      // C0..C7 captured on physical FALLING edges 0..7 (end of CLK HIGH)
+  uint8_t code_rise; // C0..C7 captured on physical RISING edges 0..7 (end of CLK LOW)
+  uint8_t ext_fall;  // 40-bit C8..C11 (4-bit nibble) captured on physical FALLING edges 8..11
+  uint8_t ext_rise;  // 40-bit C8..C11 (4-bit nibble) captured on physical RISING edges 8..11
   uint8_t sf_idx;    // 0=SF0(B,0x80), 1=SF1(C,0x40), 2=SF2(D,0xC0), 3=SF3(A,0x00), 0xFF=24-bit
   uint8_t sf_tag;    // Actual byte[2] & 0xC0 sent in this frame (0 in 24-bit)
   uint8_t bits;      // Frame length (24 or 40)
@@ -80,10 +82,13 @@ struct BusEngine {
   volatile uint32_t active_word = 0;
   volatile uint8_t rx_shift = 0;
   volatile uint8_t rx_shift_rise = 0;
+  volatile uint8_t rx_ext_fall = 0;
+  volatile uint8_t rx_ext_rise = 0;
 
   volatile uint32_t frame_count = 0;
   volatile uint8_t last_rx_raw = 0;
   volatile uint8_t last_rx_key = 0;
+  volatile uint8_t last_rx_ext = 0;
   volatile uint32_t last_rx_key_frame = 0;
   volatile uint32_t rx_key_events = 0;
   volatile uint32_t rx_sf_hits[4] = {0, 0, 0, 0};
@@ -140,6 +145,8 @@ struct BusEngine {
       this->bit_idx = 0;
       this->rx_shift = 0;
       this->rx_shift_rise = 0;
+      this->rx_ext_fall = 0;
+      this->rx_ext_rise = 0;
       this->phase = PHASE_CLK_FALL;
       // Immediately execute the first falling clock edge
     }
@@ -152,6 +159,16 @@ struct BusEngine {
         bool bit_val = read_data_one();
         this->rx_shift = static_cast<uint8_t>((this->rx_shift << 1) | (bit_val ? 1 : 0));
         drive_clk_low(true);
+      } else if (this->active_bits == 40 && this->bit_idx < 12) {
+        // Cycles 8..11 on 40-bit bus: sample DATA_IN before pulling CLK low to detect
+        // keypad-driven upper nibble (b31..b28 / 4-bit DIP/partition mask).
+        // DATA_OUT remains released unless user explicitly sets b31..b28 non-zero.
+        bool bit_in = read_data_one();
+        this->rx_ext_fall = static_cast<uint8_t>(((this->rx_ext_fall << 1) | (bit_in ? 1 : 0)) & 0x0F);
+        drive_clk_low(true);
+        uint8_t shift = static_cast<uint8_t>((this->active_bits - 1) - this->bit_idx);
+        bool bit_out = ((this->active_word >> shift) & 1UL) != 0;
+        drive_data_one(bit_out);
       } else {
         drive_clk_low(true);
         uint8_t shift = static_cast<uint8_t>((this->active_bits - 1) - this->bit_idx);
@@ -166,10 +183,13 @@ struct BusEngine {
     if (this->phase == PHASE_CLK_RISE) {
       // Physical rising edge of CLK:
       // Also sample DATA_IN right before releasing CLK high (end of CLK LOW) for cycles 0..7
-      // so we can see whether the MX-900 updates DATA on falling edges or rising edges.
+      // (and cycles 8..11 in 40-bit mode) so we can see exact edge timing.
       if (this->bit_idx < 8) {
         bool bit_val = read_data_one();
         this->rx_shift_rise = static_cast<uint8_t>((this->rx_shift_rise << 1) | (bit_val ? 1 : 0));
+      } else if (this->active_bits == 40 && this->bit_idx < 12) {
+        bool bit_val = read_data_one();
+        this->rx_ext_rise = static_cast<uint8_t>(((this->rx_ext_rise << 1) | (bit_val ? 1 : 0)) & 0x0F);
       }
       drive_clk_low(false);
       this->bit_idx++;
@@ -192,6 +212,8 @@ struct BusEngine {
 
     uint8_t rx = this->rx_shift;
     uint8_t rx_rise = this->rx_shift_rise;
+    uint8_t ext_f = (this->active_bits == 40) ? this->rx_ext_fall : 0;
+    uint8_t ext_r = (this->active_bits == 40) ? this->rx_ext_rise : 0;
     uint32_t cur_frame = this->frame_count;
     uint8_t cur_sf_idx = (this->active_bits == 40) ? static_cast<uint8_t>(cur_frame & 3UL) : 0xFF;
     uint8_t cur_sf_tag = (this->active_bits == 40)
@@ -202,18 +224,23 @@ struct BusEngine {
     res.frame_completed = true;
     res.rx_byte = rx;
 
-    if (rx != 0 || rx_rise != 0) {
+    bool ext_active = (this->active_bits == 40) &&
+                      ((this->active_word & 0xF0000000UL) == 0) &&
+                      (ext_f != 0 || ext_r != 0);
+
+    if (rx != 0 || rx_rise != 0 || ext_active) {
       if (cur_sf_idx < 4) {
         this->rx_sf_hits[cur_sf_idx]++;
       }
       if (this->cfg.rx_raw_trace || rx != this->prev_rx_cmd) {
         this->last_rx_key = rx;
+        this->last_rx_ext = ext_f ? ext_f : ext_r;
         this->last_rx_key_frame = cur_frame;
         this->rx_key_events++;
         uint8_t next_head = static_cast<uint8_t>((this->rx_ring_head + 1) % RX_RING_SIZE);
         if (next_head != this->rx_ring_tail) {
           this->rx_ring[this->rx_ring_head] =
-              KeypadEvent{rx, rx_rise, cur_sf_idx, cur_sf_tag, this->active_bits, cur_frame};
+              KeypadEvent{rx, rx_rise, ext_f, ext_r, cur_sf_idx, cur_sf_tag, this->active_bits, cur_frame};
           this->rx_ring_head = next_head;
         }
       }
