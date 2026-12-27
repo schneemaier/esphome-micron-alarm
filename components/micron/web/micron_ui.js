@@ -34,6 +34,10 @@
   let lastState = null;
   let otaEnabled = true;
   let audioCtx = null;
+  let lastBeepCount = null;
+  let panelOsc = null;
+  let panelGain = null;
+  let panelToneWatchdog = null;
 
   const $ = (id) => document.getElementById(id);
   const hex = (v, n) => "0x" + ((v >>> 0).toString(16).padStart(n, "0"));
@@ -48,24 +52,114 @@
     return (d ? d + "d " : "") + (h || d ? h + "h " : "") + m + "m " + sc + "s";
   }
 
-  function beep(freq) {
-    if (!soundOn) return;
+  function ensureAudio() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+      if (!AC) return null;
       if (!audioCtx) audioCtx = new AC();
       if (audioCtx.state === "suspended") audioCtx.resume();
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function beep(freq, durMs, vol) {
+    if (!soundOn) return;
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      const t = ctx.currentTime;
+      const d = (durMs || 24) / 1000;
       o.type = "square";
-      o.frequency.value = freq || 2400;
-      g.gain.setValueAtTime(0.03, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.045);
+      o.frequency.value = freq || 1800;
+      g.gain.setValueAtTime(vol || 0.018, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
       o.connect(g);
-      g.connect(audioCtx.destination);
-      o.start();
-      o.stop(audioCtx.currentTime + 0.045);
+      g.connect(ctx.destination);
+      o.start(t);
+      o.stop(t + d);
     } catch (_) {}
+  }
+
+  function stopPanelTone() {
+    if (panelToneWatchdog) {
+      clearTimeout(panelToneWatchdog);
+      panelToneWatchdog = null;
+    }
+    if (panelOsc) {
+      try {
+        panelOsc.stop();
+        panelOsc.disconnect();
+      } catch (_) {}
+      panelOsc = null;
+    }
+    if (panelGain) {
+      try { panelGain.disconnect(); } catch (_) {}
+      panelGain = null;
+    }
+  }
+
+  function startPanelTone() {
+    if (!soundOn) return;
+    try {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== "running") return;
+      if (!panelOsc) {
+        panelOsc = ctx.createOscillator();
+        panelGain = ctx.createGain();
+        panelOsc.type = "square";
+        panelOsc.frequency.value = 3000;
+        panelGain.gain.setValueAtTime(0.042, ctx.currentTime);
+        panelOsc.connect(panelGain);
+        panelGain.connect(ctx.destination);
+        panelOsc.start();
+      }
+      if (panelToneWatchdog) clearTimeout(panelToneWatchdog);
+      panelToneWatchdog = setTimeout(stopPanelTone, 1800);
+    } catch (_) {}
+  }
+
+  function playPanelPulses(count) {
+    if (!soundOn || count <= 0) return;
+    const n = Math.min(count, 4);
+    try {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== "running") return;
+      const t0 = ctx.currentTime;
+      for (let i = 0; i < n; i++) {
+        const s = t0 + i * 0.145;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "square";
+        o.frequency.value = 3000;
+        g.gain.setValueAtTime(0.042, s);
+        g.gain.setValueAtTime(0.042, s + 0.075);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + 0.09);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(s);
+        o.stop(s + 0.095);
+      }
+    } catch (_) {}
+  }
+
+  function syncPanelAudio(ok, bp, bc) {
+    const prev = lastBeepCount;
+    lastBeepCount = bc;
+    if (!ok || !soundOn || document.hidden) {
+      stopPanelTone();
+      return;
+    }
+    const delta = prev === null ? 0 : ((bc - prev) >>> 0);
+    if (bp !== 0) {
+      startPanelTone();
+    } else {
+      stopPanelTone();
+      if (delta > 0) playPanelPulses(delta);
+    }
   }
 
   function buildZonesSvg() {
@@ -206,21 +300,29 @@
     }
     pill.className = cls;
     lbl.textContent = txt;
-    $("beepTag").classList.toggle("show", beepAct);
+
+    // Live panel beeper badge + WebAudio piezo tone
+    const bp = ok ? ((d.bp | 0) & 0x0f) : 0;
+    const bc = (d.bc >>> 0);
+    syncPanelAudio(ok, bp, bc);
+    const beepShown = bp !== 0 || beepAct;
+    const bpLetters = ["A", "B", "C", "D"].filter((_, i) => ((bp >> i) & 1) !== 0).join("");
+    $("beepTag").textContent = bpLetters ? ("BEEP " + bpLetters) : "BEEP";
+    $("beepTag").classList.toggle("show", beepShown);
 
     // Keypad history
     const hist = showHex ? (d.kh || "—") : (d.kp || "—");
     $("kpHist").textContent = hist;
 
-    // 16-zone DIP partition toggles
+    // 16-zone DIP partition toggles (hidden on 8-zone panels)
+    const dipCard = $("dipCard");
+    if (dipCard) dipCard.style.display = bt === 16 ? "" : "none";
     const pm = (d.pm | 0) & 0x0f;
     for (let i = 0; i < 4; i++) {
       const cb = $("dip" + i);
       if (cb) cb.checked = ((pm >> i) & 1) !== 0;
     }
-    $("dipHint").textContent = bt === 8
-      ? "8-zone panel detected (DIP mask is only used by 16-zone panels)"
-      : "Mask: " + hex(pm, 1) + " (YAML default: " + hex((d.dpm | 0) & 0x0f, 1) + ") — saved to flash";
+    $("dipHint").textContent = "Mask: " + hex(pm, 1) + " (YAML default: " + hex((d.dpm | 0) & 0x0f, 1) + ") — saved to flash";
 
     // Diagnostics
     $("dBoard").textContent = bt ? bt + "-Zone" : "Unknown";
@@ -272,26 +374,26 @@
   }
 
   async function sendKey(code, el) {
-    beep(2400);
+    beep(1800, 22, 0.018);
     if (el) {
       el.classList.add("pr");
       setTimeout(() => el.classList.remove("pr"), 130);
     }
     try {
       await fetch("/micron/key?code=" + code, { method: "POST" });
-      setTimeout(fetchState, 180);
+      setTimeout(fetchState, 160);
     } catch (_) {}
   }
 
   async function sendPress(keys) {
     const clean = (keys || "").trim();
     if (!clean) return;
-    beep(2200);
+    beep(1800, 24, 0.018);
     try {
       const r = await fetch("/micron/press?keys=" + encodeURIComponent(clean), { method: "POST" });
       if (r.ok) {
         $("seqIn").value = "";
-        setTimeout(fetchState, 250);
+        setTimeout(fetchState, 220);
       }
     } catch (_) {}
   }
@@ -392,9 +494,11 @@
     });
     es.addEventListener("log", (ev) => appendLog(ev.data));
     es.addEventListener("state", (ev) => {
+      let isBeepEv = false;
       try {
         const s = JSON.parse(ev.data);
         if (s && s.id && s.name && s.id.startsWith("binary_sensor-")) {
+          if (/beep/i.test(s.id) || /beep/i.test(s.name)) isBeepEv = true;
           const m = s.name.match(/\bzone\s*(\d{1,2})\b/i) || s.id.match(/zone[_-]?(\d{1,2})\b/i);
           if (m) {
             const z = parseInt(m[1], 10);
@@ -406,11 +510,15 @@
           }
         }
       } catch (_) {}
+      if (isBeepEv && stateDebounce) {
+        clearTimeout(stateDebounce);
+        stateDebounce = null;
+      }
       if (!stateDebounce) {
         stateDebounce = setTimeout(() => {
           stateDebounce = null;
           fetchState();
-        }, 90);
+        }, isBeepEv ? 15 : 90);
       }
     });
   }
@@ -426,6 +534,7 @@
     const file = $("otaFile").files[0];
     if (!file || uploading) return;
     uploading = true;
+    stopPanelTone();
     stopPolling();
     closeSse();
     updateOtaUi();
@@ -690,7 +799,7 @@ button.sm{padding:4px 9px;font-size:11.5px}
         <div class="pb"><div class="pb-fill" id="otaBar"></div></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="dipCard" style="display:none">
         <h2><span>16-Zone Keypad Partitions (DIP 1–4)</span><button type="button" class="sec sm" id="dipReset">Reset</button></h2>
         <div class="dips">
           <label class="dip"><input type="checkbox" id="dip0"/> A</label>
@@ -744,8 +853,12 @@ button.sm{padding:4px 9px;font-size:11.5px}
       soundOn = !soundOn;
       localStorage.setItem("mx_sound", soundOn ? "1" : "0");
       $("btnSound").textContent = soundOn ? "Sound: ON" : "Sound: OFF";
-      if (soundOn) beep(2400);
+      if (soundOn) beep(3000, 55, 0.04);
+      else stopPanelTone();
     };
+    document.addEventListener("pointerdown", ensureAudio, { passive: true });
+    document.addEventListener("keydown", ensureAudio, { passive: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stopPanelTone(); });
     $("btnHex").onclick = () => {
       showHex = !showHex;
       $("btnHex").textContent = showHex ? "TXT" : "HEX";

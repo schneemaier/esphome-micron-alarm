@@ -416,8 +416,22 @@ namespace esphome
         this->blinking_status = 0;
         this->part16_armed = 0;
         this->part16_blinking = 0;
+        this->raw_beep_mask = 0;
         return;
       }
+
+      // Track instantaneous panel beeper state (zero blink-window lag) and rising-edge pulse count
+      uint8_t cur_beep = 0;
+      if (this->alarm_board_type == MICRON_TYPE_8ZONE) {
+        if ((filtered & MICRON_BEEP_A_MASK) != 0) cur_beep |= 0x01U;
+        if ((filtered & MICRON_BEEP_B_MASK) != 0) cur_beep |= 0x02U;
+      } else if (this->alarm_board_type == MICRON_TYPE_16ZONE) {
+        cur_beep = static_cast<uint8_t>((filtered >> 24) & 0x0FU);
+      }
+      if (cur_beep != 0 && this->raw_beep_mask == 0) {
+        this->beep_pulse_count = this->beep_pulse_count + 1U;
+      }
+      this->raw_beep_mask = cur_beep;
 
       // Shift sliding history (6 frames on 8-zone; 10 full 4-partition cycles on 16-zone
       // to cleanly lock onto 4-ON / 4-OFF ~400 ms half-period blinking)
@@ -578,6 +592,8 @@ namespace esphome
       uint32_t packets;
       uint32_t glitches;
       uint32_t commands_sent;
+      uint8_t raw_beep_mask;
+      uint32_t beep_pulse_count;
       {
         InterruptLock lock;
         board_type = this->store_.alarm_board_type;
@@ -592,6 +608,8 @@ namespace esphome
         packets = this->store_.packets_received;
         glitches = this->store_.glitches;
         commands_sent = this->store_.commands_sent;
+        raw_beep_mask = this->store_.raw_beep_mask;
+        beep_pulse_count = this->store_.beep_pulse_count;
       }
 
       const uint32_t now_ms = millis();
@@ -625,7 +643,8 @@ namespace esphome
           buf, buf_size,
           "{\"ok\":%u,\"bt\":%u,\"st\":%" PRIu32 ",\"bl\":%" PRIu32
           ",\"pa\":%u,\"pb\":%u,\"sf\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
-          "],\"pm\":%u,\"dpm\":%u,\"sr\":%d,\"pk\":%" PRIu32 ",\"gl\":%" PRIu32
+          "],\"bp\":%u,\"bc\":%" PRIu32
+          ",\"pm\":%u,\"dpm\":%u,\"sr\":%d,\"pk\":%" PRIu32 ",\"gl\":%" PRIu32
           ",\"cs\":%" PRIu32 ",\"up\":%" PRIu32 ",\"hp\":%" PRIu32 ",\"ota\":%u,\"nm\":\"",
           connected ? 1U : 0U,
           static_cast<unsigned>(board_type),
@@ -637,6 +656,8 @@ namespace esphome
           connected ? sf16[1] : 0U,
           connected ? sf16[2] : 0U,
           connected ? sf16[3] : 0U,
+          connected ? static_cast<unsigned>(raw_beep_mask & 0x0FU) : 0U,
+          beep_pulse_count,
           static_cast<unsigned>(this->partition_mask_ & 0x0FU),
           static_cast<unsigned>(this->default_partition_mask_ & 0x0FU),
           siren_val,

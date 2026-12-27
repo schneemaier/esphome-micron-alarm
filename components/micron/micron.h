@@ -178,6 +178,8 @@ namespace esphome
       volatile uint32_t packets_received = 0;
       volatile uint32_t packets_with_interference = 0;
       volatile uint32_t commands_sent = 0;
+      volatile uint8_t raw_beep_mask = 0;
+      volatile uint32_t beep_pulse_count = 0;
       volatile uint8_t alarm_board_type = MICRON_TYPE_UNKNOWN;
       volatile uint8_t frame_size = 0;
       // variables used to identify the board type
