@@ -843,7 +843,8 @@ static void send_state_json() {
   for (uint8_t i = 0; i < 4; i++) sf_hits[i] = g_engine.rx_sf_hits[i];
   interrupts();
 
-  char json[2304];
+  static char json[2304];
+  const int cap = static_cast<int>(sizeof(json));
   int pos = snprintf(
       json, sizeof(json),
       "{\"bits\":%u,\"tx\":%u,\"sf_mode\":%u,\"blink_half\":%u,"
@@ -865,20 +866,25 @@ static void send_state_json() {
       static_cast<unsigned long>(rx_events),
       static_cast<unsigned long>(sf_hits[0]), static_cast<unsigned long>(sf_hits[1]),
       static_cast<unsigned long>(sf_hits[2]), static_cast<unsigned long>(sf_hits[3]));
+  if (pos < 0) pos = 0;
+  if (pos > cap - 4) pos = cap - 4;
 
-  for (uint8_t i = 0; i < g_ui_log_count && pos < static_cast<int>(sizeof(json) - 96); i++) {
+  for (uint8_t i = 0; i < g_ui_log_count && pos < cap - 96; i++) {
     if (i > 0) json[pos++] = ',';
-    pos += snprintf(json + pos, sizeof(json) - pos,
-                    "{\"f\":%lu,\"d\":%lu,\"s\":%u,\"t\":%u,\"b\":%u,\"c\":%u,\"l\":\"%s\"}",
-                    static_cast<unsigned long>(g_ui_log[i].frame),
-                    static_cast<unsigned long>(g_ui_log[i].delta),
-                    g_ui_log[i].sf_idx,
-                    g_ui_log[i].sf_tag,
-                    g_ui_log[i].bits,
-                    g_ui_log[i].code,
-                    decode_keypad_code(g_ui_log[i].code));
+    int rem = cap - pos - 3;
+    int w = snprintf(json + pos, static_cast<size_t>(rem),
+                     "{\"f\":%lu,\"d\":%lu,\"s\":%u,\"t\":%u,\"b\":%u,\"c\":%u,\"l\":\"%s\"}",
+                     static_cast<unsigned long>(g_ui_log[i].frame),
+                     static_cast<unsigned long>(g_ui_log[i].delta),
+                     g_ui_log[i].sf_idx,
+                     g_ui_log[i].sf_tag,
+                     g_ui_log[i].bits,
+                     g_ui_log[i].code,
+                     decode_keypad_code(g_ui_log[i].code));
+    if (w <= 0 || w >= rem) break;
+    pos += w;
   }
-  snprintf(json + pos, sizeof(json) - pos, "]}");
+  snprintf(json + pos, static_cast<size_t>(cap - pos), "]}");
   g_server.send(200, "application/json", json);
 }
 
@@ -1067,7 +1073,7 @@ static void poll_serial() {
 
 static void drain_rx_ring() {
   static const char *const SF_NAMES[4] = {"SF0:B", "SF1:C", "SF2:D", "SF3:A"};
-  while (true) {
+  for (uint8_t budget = 0; budget < BusEngine::RX_RING_SIZE; budget++) {
     KeypadEvent ev;
     bool has = false;
     noInterrupts();
