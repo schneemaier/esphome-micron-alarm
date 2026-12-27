@@ -90,29 +90,29 @@ address,type,length,name,value,default_value,raw_leds
 
 If you have not already installed `arduino-cli` and the ESP8266 core, see [`../mx900-tester/README.md`](../mx900-tester/README.md#compile--upload-on-debian--ubuntu-linux).
 
-1. *(Optional)* Copy `micron-8z-programmer/wifi_secrets.h.example` to `micron-8z-programmer/wifi_secrets.h` (ignored by git) and fill in `WIFI_STA_SSID` / `WIFI_STA_PASS` if you want it to join your home Wi-Fi; otherwise skip this step to use the built-in AP (`Micron-8Z-Prog` / `micron1234` at `http://192.168.4.1`).
+1. *(Optional)* Copy `micron-8z-16z-programmer/wifi_secrets.h.example` to `micron-8z-16z-programmer/wifi_secrets.h` (ignored by git) and fill in `WIFI_STA_SSID` / `WIFI_STA_PASS` if you want it to join your home Wi-Fi; otherwise skip this step to use the built-in AP (`Micron-Prog` / `micron1234` at `http://192.168.4.1`).
 2. Compile (works on both **1 MB** `d1_mini_lite` and **4 MB** `d1_mini` boards):
    ```bash
    # 1 MB flash (ESP8285 / 1 MB ESP8266EX — safest universal profile)
    arduino-cli compile \
      --fqbn esp8266:esp8266:d1_mini_lite:eesz=1M,xtal=80 \
-     micron-8z-programmer
+     micron-8z-16z-programmer
 
    # Or standard 4 MB Wemos D1 Mini:
-   # arduino-cli compile --fqbn esp8266:esp8266:d1_mini micron-8z-programmer
+   # arduino-cli compile --fqbn esp8266:esp8266:d1_mini micron-8z-16z-programmer
    ```
 3. Upload over USB:
    ```bash
    arduino-cli upload \
      -p /dev/ttyUSB0 \
      --fqbn esp8266:esp8266:d1_mini_lite:eesz=1M,xtal=80 \
-     micron-8z-programmer
+     micron-8z-16z-programmer
    ```
-4. Connect to Wi-Fi **`Micron-8Z-Prog`** (password `micron1234`) and open **`http://192.168.4.1`** (or open serial monitor at `115200` baud to see its LAN IP if `WIFI_STA_SSID` was set).
+4. Connect to Wi-Fi **`Micron-Prog`** (password `micron1234`) and open **`http://192.168.4.1`** (or open serial monitor at `115200` baud to see its LAN IP if `WIFI_STA_SSID` was set).
 
 ### Using Arduino IDE
 1. Add `https://arduino.esp8266.com/stable/package_esp8266com_index.json` under **Preferences → Additional Boards Manager URLs** and install **esp8266 by ESP8266 Community**.
-2. Open `micron-8z-programmer/micron-8z-programmer.ino`.
+2. Open `micron-8z-16z-programmer/micron-8z-16z-programmer.ino`.
 3. Select **Tools → Board → LOLIN(WEMOS) D1 mini (clone)** or **LOLIN(WEMOS) D1 mini Lite** (`80 MHz`, `1M (no SPIFFS)` or `4M`), select your USB port, and click **Upload**.
 
 ---

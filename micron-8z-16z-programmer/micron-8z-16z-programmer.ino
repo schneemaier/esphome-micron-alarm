@@ -10,7 +10,7 @@
 //
 // Auto-detects 24-bit (8-zone Z8020C) vs 40-bit (16-zone Z16040C) panels.
 // No external libraries required — uses only standard ESP8266 Arduino core.
-// Default AP Web UI: http://192.168.4.1  (SSID: Micron-8Z-Prog / Pass: micron1234)
+// Default AP Web UI: http://192.168.4.1  (SSID: Micron-Prog / Pass: micron1234)
 // ============================================================================
 
 #include <ESP8266WiFi.h>
@@ -38,7 +38,7 @@
 #define WIFI_STA_PASS ""
 #endif
 #ifndef WIFI_AP_SSID
-#define WIFI_AP_SSID  "Micron-8Z-Prog"
+#define WIFI_AP_SSID  "Micron-Prog"
 #endif
 #ifndef WIFI_AP_PASS
 #define WIFI_AP_PASS  "micron1234"
