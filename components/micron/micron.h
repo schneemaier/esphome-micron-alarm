@@ -240,6 +240,7 @@ namespace esphome
 
     class MicronComponent : public PollingComponent
     {
+      friend class MicronWebHandler;
     public:
       void set_pin_clock(InternalGPIOPin *pin_clock) { pin_clock_ = pin_clock; }
       void set_pin_data(InternalGPIOPin *pin_data) { pin_data_ = pin_data; }
