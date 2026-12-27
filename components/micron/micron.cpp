@@ -643,7 +643,7 @@ namespace esphome
           buf, buf_size,
           "{\"ok\":%u,\"bt\":%u,\"st\":%" PRIu32 ",\"bl\":%" PRIu32
           ",\"pa\":%u,\"pb\":%u,\"sf\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
-          "],\"bp\":%u,\"bc\":%" PRIu32
+          "],\"bp\":%u,\"bc\":%" PRIu32 ",\"am\":%u"
           ",\"pm\":%u,\"dpm\":%u,\"sr\":%d,\"pk\":%" PRIu32 ",\"gl\":%" PRIu32
           ",\"cs\":%" PRIu32 ",\"up\":%" PRIu32 ",\"hp\":%" PRIu32 ",\"ota\":%u,\"nm\":\"",
           connected ? 1U : 0U,
@@ -658,6 +658,7 @@ namespace esphome
           connected ? sf16[3] : 0U,
           connected ? static_cast<unsigned>(raw_beep_mask & 0x0FU) : 0U,
           beep_pulse_count,
+          connected ? static_cast<unsigned>(this->interim_state_) : 0U,
           static_cast<unsigned>(this->partition_mask_ & 0x0FU),
           static_cast<unsigned>(this->default_partition_mask_ & 0x0FU),
           siren_val,
@@ -777,6 +778,8 @@ namespace esphome
       uint8_t raw_part_blinking;
       uint32_t raw_sf16[4];
       uint32_t last_packet_ms;
+      uint8_t raw_beep_mask;
+      uint32_t beep_pulse_count;
       {
         InterruptLock lock;
         board_type = this->store_.alarm_board_type;
@@ -790,13 +793,18 @@ namespace esphome
           raw_sf16[i] = this->store_.sf16_status[i];
         }
         last_packet_ms = this->store_.last_packet_ms;
+        raw_beep_mask = this->store_.raw_beep_mask;
+        beep_pulse_count = this->store_.beep_pulse_count;
       }
 
+      const bool siren_active = (this->pin_siren_ != nullptr) && this->pin_siren_->digital_read();
       if (this->siren_binary_sensor_ && this->pin_siren_ != nullptr) {
-        this->siren_binary_sensor_->publish_state(this->pin_siren_->digital_read());
+        this->siren_binary_sensor_->publish_state(siren_active);
       }
 
       if (board_type == MICRON_TYPE_UNKNOWN) {
+        this->interim_state_ = MICRON_INTERIM_NONE;
+        this->prev_armed_mask_ = 0;
         if (this->connected_binary_sensor_ && (!this->has_published_state_ || this->last_published_connected_)) {
           this->connected_binary_sensor_->publish_state(false);
           this->last_published_connected_ = false;
@@ -815,6 +823,94 @@ namespace esphome
       uint32_t status = is_connected ? (raw_status | (blink_on ? raw_blinking : 0U)) : 0U;
       uint32_t blinking_now = is_connected ? raw_blinking : 0U;
       uint8_t parts = is_connected ? static_cast<uint8_t>(raw_part_armed | (blink_on ? raw_part_blinking : 0U)) : 0U;
+
+      // Track rhythmic panel beeping (exit/entry delay cadence) without flicker between pulses
+      if (!is_connected) {
+        this->rhythmic_beep_pulses_ = 0;
+        this->rhythmic_beep_active_ = false;
+        this->interim_state_ = MICRON_INTERIM_NONE;
+        this->prev_armed_mask_ = 0;
+      } else {
+        if (raw_beep_mask != 0) {
+          this->last_beep_active_ms_ = now_ms;
+        }
+        if (beep_pulse_count != this->last_beep_pulse_count_) {
+          if (this->last_beep_pulse_ms_ != 0 && (now_ms - this->last_beep_pulse_ms_) <= MICRON_RHYTHMIC_BEEP_GAP_MS) {
+            if (this->rhythmic_beep_pulses_ < 255) {
+              this->rhythmic_beep_pulses_++;
+            }
+          } else {
+            this->rhythmic_beep_pulses_ = 1;
+          }
+          this->last_beep_pulse_count_ = beep_pulse_count;
+          this->last_beep_pulse_ms_ = now_ms;
+          this->last_beep_active_ms_ = now_ms;
+        }
+        const bool beep_recent = (this->last_beep_active_ms_ != 0) &&
+                                 ((now_ms - this->last_beep_active_ms_) <= MICRON_RHYTHMIC_BEEP_GAP_MS);
+        if (!beep_recent) {
+          this->rhythmic_beep_pulses_ = 0;
+        }
+        const bool beep_blinking = (board_type == MICRON_TYPE_16ZONE)
+                                       ? ((raw_blinking & MICRON16_BEEP_MASK) != 0)
+                                       : ((raw_blinking & (MICRON_BEEP_A_MASK | MICRON_BEEP_B_MASK)) != 0);
+        this->rhythmic_beep_active_ = beep_recent && (this->rhythmic_beep_pulses_ >= 2 || beep_blinking);
+
+        // Derive Arming (exit delay) vs Entry Delay (pending) interim states
+        bool is_alarm = siren_active;
+        uint8_t cur_armed_mask = 0;
+        bool any_zone_on = false;
+        if (board_type == MICRON_TYPE_16ZONE) {
+          is_alarm = is_alarm || (((raw_status | raw_blinking) & MICRON16_ALARM_MASK) != 0);
+          cur_armed_mask = static_cast<uint8_t>((raw_part_armed | raw_part_blinking) & 0x0FU);
+          if (cur_armed_mask == 0 && (((raw_status | raw_blinking) & MICRON16_ARMED_MASK) != 0)) {
+            cur_armed_mask = 0x0FU;
+          }
+          any_zone_on = (((raw_status | raw_blinking) & 0x0000FFFFUL) != 0);
+        } else {
+          const bool part_blink = (raw_blinking & (MICRON_ZONE_A_MASK | MICRON_ZONE_B_MASK)) != 0;
+          const bool zone_blink = (raw_blinking & 0x0000033FUL) != 0;
+          is_alarm = is_alarm || (part_blink && zone_blink);
+          if (((raw_status | raw_blinking) & MICRON_ZONE_A_MASK) != 0) cur_armed_mask |= 0x01U;
+          if (((raw_status | raw_blinking) & MICRON_ZONE_B_MASK) != 0) cur_armed_mask |= 0x02U;
+          any_zone_on = (((raw_status | raw_blinking) & 0x0000033FUL) != 0);
+        }
+
+        if (is_alarm || cur_armed_mask == 0) {
+          this->interim_state_ = MICRON_INTERIM_NONE;
+          this->prev_armed_mask_ = 0;
+        } else {
+          if ((cur_armed_mask & ~this->prev_armed_mask_) != 0) {
+            this->armed_since_ms_ = now_ms;
+          }
+          this->prev_armed_mask_ = cur_armed_mask;
+          const bool just_armed = (now_ms - this->armed_since_ms_) <= MICRON_ARMING_ENTER_WINDOW_MS;
+
+          if (board_type == MICRON_TYPE_16ZONE) {
+            if (raw_part_blinking != 0) {
+              // 16-zone arming partitions blink throughout exit delay
+              this->interim_state_ = MICRON_INTERIM_ARMING;
+            } else if (just_armed && any_zone_on && beep_recent) {
+              this->interim_state_ = MICRON_INTERIM_ARMING;
+            } else if (this->rhythmic_beep_active_) {
+              this->interim_state_ = MICRON_INTERIM_PENDING;
+            } else {
+              this->interim_state_ = MICRON_INTERIM_NONE;
+            }
+          } else {
+            // 8-zone: partitions A/B stay solid ON during arming while zones are ON & panel beeps rhythmically
+            if (this->interim_state_ == MICRON_INTERIM_ARMING && beep_recent) {
+              this->interim_state_ = MICRON_INTERIM_ARMING;
+            } else if (just_armed && any_zone_on && (raw_beep_mask != 0 || this->rhythmic_beep_pulses_ >= 1 || beep_blinking)) {
+              this->interim_state_ = MICRON_INTERIM_ARMING;
+            } else if (this->rhythmic_beep_active_) {
+              this->interim_state_ = MICRON_INTERIM_PENDING;
+            } else {
+              this->interim_state_ = MICRON_INTERIM_NONE;
+            }
+          }
+        }
+      }
 
       if (!this->has_published_state_ || status != this->last_published_status_ ||
           blinking_now != this->last_published_blinking_ || parts != this->last_published_parts_) {

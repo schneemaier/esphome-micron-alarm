@@ -46,7 +46,9 @@ from .entity_discovery import key_token_to_button_slot, parse_key_sequence
 from .state_model import (
     ALARM_STATE_ARMED_AWAY,
     ALARM_STATE_ARMED_NIGHT,
+    ALARM_STATE_ARMING,
     ALARM_STATE_DISARMED,
+    ALARM_STATE_PENDING,
     ALARM_STATE_TRIGGERED,
     MicronDisplayModel,
 )
@@ -56,6 +58,8 @@ try:
 
     _STATE_MAP = {
         ALARM_STATE_DISARMED: AlarmControlPanelState.DISARMED,
+        ALARM_STATE_ARMING: AlarmControlPanelState.ARMING,
+        ALARM_STATE_PENDING: AlarmControlPanelState.PENDING,
         ALARM_STATE_ARMED_AWAY: AlarmControlPanelState.ARMED_AWAY,
         ALARM_STATE_ARMED_NIGHT: AlarmControlPanelState.ARMED_NIGHT,
         ALARM_STATE_TRIGGERED: AlarmControlPanelState.TRIGGERED,

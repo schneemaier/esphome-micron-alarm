@@ -600,6 +600,22 @@ class MicronMX900Card extends HTMLElement {
           background: #22c55e;
         }
         .mx-pill.armed .dot { background: #f59e0b; }
+        .mx-pill.arming {
+          background: rgba(14, 165, 233, 0.16);
+          color: #0284c7;
+        }
+        .mx-pill.arming .dot {
+          background: #0ea5e9;
+          animation: mx-blink 0.65s steps(2, start) infinite;
+        }
+        .mx-pill.pending {
+          background: rgba(249, 115, 22, 0.18);
+          color: #ea580c;
+        }
+        .mx-pill.pending .dot {
+          background: #f97316;
+          animation: mx-blink 0.55s steps(2, start) infinite;
+        }
         .mx-pill.night .dot { background: #6366f1; }
         .mx-pill.triggered {
           background: rgba(239, 68, 68, 0.18);
@@ -1159,6 +1175,8 @@ class MicronMX900Card extends HTMLElement {
       );
       if (model.lock === "alarm") {
         lockEl.classList.add("state-on", "lock-state-alarm");
+      } else if (model.alarmState === "arming") {
+        lockEl.classList.add("state-blinking", "lock-state-closed");
       } else if (model.lock === "closed") {
         lockEl.classList.add("state-on", "lock-state-closed");
       } else {
@@ -1195,12 +1213,14 @@ class MicronMX900Card extends HTMLElement {
     const pill = root.getElementById("mxStatePill");
     const stateLabel = root.getElementById("mxStateLabel");
     if (pill && stateLabel) {
-      pill.classList.remove("armed", "night", "triggered", "offline");
+      pill.classList.remove("armed", "arming", "pending", "night", "triggered", "offline");
       if (!model.available || !model.connected) {
         pill.classList.add("offline");
         stateLabel.textContent = "Offline";
       } else {
         if (model.alarmState === "triggered") pill.classList.add("triggered");
+        else if (model.alarmState === "arming") pill.classList.add("arming");
+        else if (model.alarmState === "pending") pill.classList.add("pending");
         else if (model.alarmState === "armed_night") pill.classList.add("night");
         else if (model.alarmState.startsWith("armed")) pill.classList.add("armed");
         stateLabel.textContent = STATE_LABELS[model.alarmState] || model.alarmState;

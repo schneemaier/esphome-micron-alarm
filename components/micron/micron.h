@@ -25,6 +25,12 @@ namespace esphome
     static const uint32_t MICRON_FRAME_GAP_US = 2500;        // Inter-frame gap (> 325 us intra-frame, < 4450 us 16-zone gap)
     static const uint8_t MICRON_ID_REQUIRED_FRAMES = 4;      // Consecutive matching frames to lock board type
     static const uint32_t MICRON_BLINK_HALF_PERIOD_MS = 250; // 250 ms ON / 250 ms OFF = 2 Hz blink output
+    static const uint32_t MICRON_RHYTHMIC_BEEP_GAP_MS = 2600; // Max interval between rhythmic exit/entry beeps
+    static const uint32_t MICRON_ARMING_ENTER_WINDOW_MS = 4000; // Post-arm window to classify rhythmic beep as Arming
+
+    static const uint8_t MICRON_INTERIM_NONE    = 0;
+    static const uint8_t MICRON_INTERIM_ARMING  = 1;
+    static const uint8_t MICRON_INTERIM_PENDING = 2;
 
     // Default packet length
     static const uint8_t MICRON_PACKET_LEN = 5; // was 3, changed to 5 to support 16 zone version
@@ -304,6 +310,7 @@ namespace esphome
       void reset_partition_mask();
       uint8_t get_partition_mask() const { return partition_mask_; }
       uint8_t get_default_partition_mask() const { return default_partition_mask_; }
+      uint8_t get_interim_state() const { return interim_state_; }
       bool is_partition_enabled(uint8_t index) const {
         return index < 4 && ((partition_mask_ >> index) & 1U) != 0;
       }
@@ -399,6 +406,14 @@ namespace esphome
       bool has_published_sf16_ = false;
       uint32_t last_published_sf16_[4]{0, 0, 0, 0};
       bool last_published_connected_ = false;
+      uint32_t last_beep_pulse_count_ = 0;
+      uint32_t last_beep_pulse_ms_ = 0;
+      uint32_t last_beep_active_ms_ = 0;
+      uint8_t rhythmic_beep_pulses_ = 0;
+      bool rhythmic_beep_active_ = false;
+      uint8_t prev_armed_mask_ = 0;
+      uint32_t armed_since_ms_ = 0;
+      uint8_t interim_state_ = MICRON_INTERIM_NONE;
       std::queue<uint8_t> command_queue_;
     };
 

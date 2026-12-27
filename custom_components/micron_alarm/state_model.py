@@ -22,9 +22,15 @@ STATE_ON = "on"
 STATE_BLINKING = "blinking"
 
 ALARM_STATE_DISARMED = "disarmed"
+ALARM_STATE_ARMING = "arming"
+ALARM_STATE_PENDING = "pending"
 ALARM_STATE_ARMED_AWAY = "armed_away"
 ALARM_STATE_ARMED_NIGHT = "armed_night"
 ALARM_STATE_TRIGGERED = "triggered"
+
+RHYTHMIC_BEEP_GAP_SECONDS = 2.6
+ARMING_ENTER_WINDOW_SECONDS = 4.0
+_BEEP_SLOTS = frozenset(f"beep{k}" for k in BEEP_KEYS)
 
 
 @dataclass
@@ -50,6 +56,11 @@ class MicronDisplayModel:
         self._binary: dict[str, _SlotHistory] = {}
         self._text: dict[str, str] = {}
         self._zone_names: dict[int, str] = {}
+        self._beep_rise_times: deque[float] = deque(maxlen=12)
+        self._last_beep_active: float | None = None
+        self._prev_armed_parts: set[str] = set()
+        self._armed_since: float | None = None
+        self._arming_latched: bool = False
 
     def update_entity_map(self, entity_map: dict[str, str], panel_type: str | None = None) -> None:
         self._entity_map = dict(entity_map)
@@ -65,11 +76,19 @@ class MicronDisplayModel:
         if hist is None:
             hist = _SlotHistory(current=is_on)
             self._binary[slot] = hist
+            if is_on and slot in _BEEP_SLOTS:
+                self._beep_rise_times.append(now)
+                self._last_beep_active = now
             return
         if hist.current != is_on:
             hist.current = is_on
             if record_transition:
                 hist.transitions.append(now)
+                if is_on and slot in _BEEP_SLOTS:
+                    self._beep_rise_times.append(now)
+                    self._last_beep_active = now
+        elif is_on and slot in _BEEP_SLOTS:
+            self._last_beep_active = now
 
     def update_text(self, slot: str, value: str) -> None:
         self._text[slot] = value
@@ -78,6 +97,22 @@ class MicronDisplayModel:
         cutoff = now - self._blink_window_s
         while hist.transitions and hist.transitions[0] < cutoff:
             hist.transitions.popleft()
+
+    def _beep_status(self, now: float) -> tuple[bool, bool, bool]:
+        """Return (any_beep_on_now, beep_recent, rhythmic_beep_active)."""
+        any_now = any(
+            (h := self._binary.get(slot)) is not None and h.current
+            for slot in _BEEP_SLOTS
+        )
+        if any_now:
+            self._last_beep_active = now
+        cutoff = now - RHYTHMIC_BEEP_GAP_SECONDS
+        while self._beep_rise_times and self._beep_rise_times[0] < cutoff:
+            self._beep_rise_times.popleft()
+        beep_recent = self._last_beep_active is not None and (now - self._last_beep_active) <= RHYTHMIC_BEEP_GAP_SECONDS
+        any_beep_blinking = any(self.slot_mode(slot, now) == STATE_BLINKING for slot in _BEEP_SLOTS)
+        rhythmic = beep_recent and (len(self._beep_rise_times) >= 2 or any_beep_blinking)
+        return any_now, beep_recent, rhythmic
 
     def slot_mode(self, slot: str, now: float) -> str:
         """Return 'off', 'on', or 'blinking' for a tracked binary slot."""
@@ -94,7 +129,11 @@ class MicronDisplayModel:
         return self.slot_mode(slot, now) != STATE_OFF
 
     def has_active_blinks(self, now: float) -> bool:
-        """Return True if any slot currently has unpruned blink transitions."""
+        """Return True if any slot has unpruned blink transitions or active interim timers."""
+        if self._arming_latched:
+            return True
+        if self._last_beep_active is not None and (now - self._last_beep_active) <= RHYTHMIC_BEEP_GAP_SECONDS:
+            return True
         for hist in self._binary.values():
             self._prune(hist, now)
             if len(hist.transitions) >= BLINK_MIN_TRANSITIONS:
@@ -109,17 +148,53 @@ class MicronDisplayModel:
     def compute_alarm_state(self, now: float) -> str:
         """Compute Home Assistant AlarmControlPanel state string."""
         if self.slot_is_active("alarm", now) or self.slot_is_active("siren", now):
+            self._arming_latched = False
+            self._prev_armed_parts.clear()
             return ALARM_STATE_TRIGGERED
 
-        if self.slot_is_active("night", now):
+        panel_type = self.resolved_panel_type()
+        active_parts = PARTITION_KEYS if panel_type == PANEL_TYPE_16ZONE else ("A", "B")
+        part_modes = {p: self.slot_mode(f"zone{p}", now) for p in active_parts}
+        armed_parts = {p for p, m in part_modes.items() if m != STATE_OFF}
+        blinking_parts = {p for p, m in part_modes.items() if m == STATE_BLINKING}
+        night_active = self.slot_is_active("night", now)
+
+        if not armed_parts and not night_active:
+            self._arming_latched = False
+            self._prev_armed_parts.clear()
+            return ALARM_STATE_DISARMED
+
+        if armed_parts - self._prev_armed_parts:
+            self._armed_since = now
+        self._prev_armed_parts = armed_parts
+
+        any_beep_now, beep_recent, rhythmic_beep = self._beep_status(now)
+        zones_count = 16 if panel_type == PANEL_TYPE_16ZONE else 8
+        any_zone_on = any(self.slot_is_active(f"zone{idx}", now) for idx in range(1, zones_count + 1))
+        just_armed = self._armed_since is not None and (now - self._armed_since) <= ARMING_ENTER_WINDOW_SECONDS
+
+        if panel_type == PANEL_TYPE_16ZONE:
+            if blinking_parts or (just_armed and any_zone_on and beep_recent):
+                self._arming_latched = True
+                return ALARM_STATE_ARMING
+            self._arming_latched = False
+            if rhythmic_beep:
+                return ALARM_STATE_PENDING
+        else:
+            # 8-zone: partitions A/B stay solid ON while zones are ON and panel emits rhythmic exit beeps
+            if self._arming_latched and beep_recent:
+                return ALARM_STATE_ARMING
+            if just_armed and any_zone_on and (any_beep_now or beep_recent):
+                self._arming_latched = True
+                return ALARM_STATE_ARMING
+            self._arming_latched = False
+            if rhythmic_beep:
+                return ALARM_STATE_PENDING
+
+        if night_active:
             return ALARM_STATE_ARMED_NIGHT
 
-        # Armed if any partition indicator A..D is ON or blinking
-        for part in PARTITION_KEYS:
-            if self.slot_is_active(f"zone{part}", now):
-                return ALARM_STATE_ARMED_AWAY
-
-        return ALARM_STATE_DISARMED
+        return ALARM_STATE_ARMED_AWAY
 
     def build_attributes(self, now: float) -> dict[str, Any]:
         """Build the structured MX-900 LCD & diagnostic attribute dictionary."""

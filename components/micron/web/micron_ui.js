@@ -272,11 +272,15 @@
       }
     }
 
+    const am = ok ? (d.am | 0) : 0;
+    const isArming = ok && !ring && d.sr !== 1 && (am === 1 || (bt === 16 && pb !== 0));
+    const isPending = ok && !ring && d.sr !== 1 && !isArming && am === 2;
+
     setClass($("iPwr"), "ic", pwr);
     setClass($("iFlt"), "ic", flt);
     $("iBell").setAttribute("class", "ic" + (ring ? " ring" : ""));
     setClass($("iMoon"), "ic", moon);
-    $("iLock").setAttribute("class", "ic on " + (ring ? "la" : armed ? "lc" : "lo"));
+    $("iLock").setAttribute("class", "ic " + (ring ? "on la" : isArming ? "bl lc" : armed ? "on lc" : "on lo"));
     ["pA", "pB", "pC", "pD"].forEach((id, i) => setClass($(id), "pl", pSt[i]));
 
     // Status pill
@@ -284,22 +288,37 @@
     const lbl = $("stLbl");
     let cls = "pill";
     let txt = "Disarmed";
+    let dSt = "Disarmed";
+    const act = ["A", "B", "C", "D"].filter((_, i) => pSt[i] > 0).join("");
     if (!ok) {
       cls += " off";
       txt = "Panel Offline";
+      dSt = "Offline";
     } else if (ring || d.sr === 1) {
       cls += " alm";
       txt = "ALARM TRIGGERED";
+      dSt = "ALARM TRIGGERED";
+    } else if (isArming) {
+      cls += " amg";
+      txt = moon ? "Arming Night" : ("Arming" + (act ? " (" + act + ")" : ""));
+      dSt = "Arming (Exit Delay)";
+    } else if (isPending) {
+      cls += " pnd";
+      txt = "Entry Delay" + (act ? " (" + act + ")" : "");
+      dSt = "Entry Delay";
     } else if (moon) {
       cls += " ngt";
       txt = "Night Armed";
+      dSt = "Night Armed";
     } else if (armed) {
       cls += " arm";
-      const act = ["A", "B", "C", "D"].filter((_, i) => pSt[i] > 0).join("");
       txt = "Armed" + (act ? " (" + act + ")" : "");
+      dSt = txt;
     }
     pill.className = cls;
     lbl.textContent = txt;
+    $("dState").textContent = dSt;
+    $("dState").className = "dv" + (ring || d.sr === 1 ? " err" : "");
 
     // Live panel beeper badge + WebAudio piezo tone
     const bp = ok ? ((d.bp | 0) & 0x0f) : 0;
@@ -670,6 +689,8 @@ svg.mx{width:100%;height:auto;display:block;filter:drop-shadow(0 8px 18px rgba(0
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(34,197,94,.16);color:#86efac}
 .pill .dot{background:var(--ok)}
 .pill.arm{background:rgba(245,158,11,.18);color:#fcd34d}.pill.arm .dot{background:var(--wr)}
+.pill.amg{background:rgba(56,189,248,.20);color:#7dd3fc}.pill.amg .dot{background:var(--ac);animation:bl .65s steps(2,start) infinite}
+.pill.pnd{background:rgba(249,115,22,.22);color:#fdba74}.pill.pnd .dot{background:#f97316;animation:bl .55s steps(2,start) infinite}
 .pill.ngt{background:rgba(99,102,241,.22);color:#c7d2fe}.pill.ngt .dot{background:#818cf8}
 .pill.alm{background:rgba(239,68,68,.22);color:#fca5a5}.pill.alm .dot{background:var(--er);animation:bl .5s steps(2,start) infinite}
 .pill.off{background:rgba(148,163,184,.16);color:#cbd5e1}.pill.off .dot{background:#94a3b8}
@@ -813,6 +834,7 @@ button.sm{padding:4px 9px;font-size:11.5px}
       <div class="card">
         <h2><span>Bus &amp; System Diagnostics</span><button type="button" class="sec sm" id="btnRef">Refresh</button></h2>
         <div class="dg">
+          <div class="di"><span class="dk">State</span><span class="dv" id="dState">—</span></div>
           <div class="di"><span class="dk">Panel</span><span class="dv" id="dBoard">—</span></div>
           <div class="di"><span class="dk">Siren</span><span class="dv" id="dSiren">—</span></div>
           <div class="di"><span class="dk">Status / Subframes</span><span class="dv" id="dRaw">—</span></div>
