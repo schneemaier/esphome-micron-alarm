@@ -111,8 +111,11 @@ namespace esphome
     static const uint32_t MICRON16_ZONE_15_MASK   = 0x00000002UL;
     static const uint32_t MICRON16_ZONE_16_MASK   = 0x00000001UL;
 
-    static const uint32_t MICRON_MAX_COMMAND_DELAY_MS = 240;
-    static const uint8_t MICRON_KEYPAD_HISTORY_LEN = 20;
+    static const uint32_t MICRON_MAX_COMMAND_DELAY_MS        = 240; // 8-zone: 2 frames (~65 ms) + ~175 ms release gap
+    static const uint32_t MICRON_MAX_COMMAND_DELAY_16ZONE_MS = 360; // 16-zone: 8 frames (~202 ms) + ~158 ms release gap
+    static const uint8_t  MICRON_COMMAND_REPEAT_8ZONE        = 2;   // 2 consecutive frames (~65 ms)
+    static const uint8_t  MICRON_COMMAND_REPEAT_16ZONE       = 8;   // 8 consecutive frames = 2 full 4-SF cycles (~202 ms)
+    static const uint8_t  MICRON_KEYPAD_HISTORY_LEN          = 20;
 
     uint8_t key_to_command(const char key);
     std::vector<uint8_t> keys_to_commands(const std::string &keys);

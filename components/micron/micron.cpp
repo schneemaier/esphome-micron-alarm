@@ -718,11 +718,17 @@ namespace esphome
         }
       }
 
-      if (!this->command_queue_.empty() && (now_ms - this->last_command_ms_) >= MICRON_MAX_COMMAND_DELAY_MS) {
+      const uint32_t cmd_delay_ms = (board_type == MICRON_TYPE_16ZONE)
+                                        ? MICRON_MAX_COMMAND_DELAY_16ZONE_MS
+                                        : MICRON_MAX_COMMAND_DELAY_MS;
+      if (!this->command_queue_.empty() && (now_ms - this->last_command_ms_) >= cmd_delay_ms) {
         this->last_command_ms_ = now_ms;
         auto next_cmd = this->command_queue_.front();
-        ESP_LOGD(TAG, "Write command: 0x%02x", next_cmd);
-        this->store_.write(next_cmd, 2);
+        const uint8_t repeat = (board_type == MICRON_TYPE_16ZONE)
+                                   ? MICRON_COMMAND_REPEAT_16ZONE
+                                   : MICRON_COMMAND_REPEAT_8ZONE;
+        ESP_LOGD(TAG, "Write command: 0x%02x (repeat=%u)", next_cmd, repeat);
+        this->store_.write(next_cmd, repeat);
         this->last_command_ = next_cmd;
         this->command_queue_.pop();
         if (this->command_queue_.empty()) {
