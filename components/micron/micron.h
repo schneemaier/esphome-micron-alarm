@@ -2,9 +2,11 @@
 
 #include "esphome/core/component.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
+#include "esphome/components/switch/switch.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
+#include "esphome/core/preferences.h"
 #include <queue>
 
 namespace esphome
@@ -286,6 +288,19 @@ namespace esphome
       void set_night_binary_sensor(binary_sensor::BinarySensor *night_binary_sensor) { night_binary_sensor_ = night_binary_sensor; }
       void set_test2_binary_sensor(binary_sensor::BinarySensor *test2_binary_sensor) { test2_binary_sensor_ = test2_binary_sensor; }
 
+      void set_default_partition_mask(uint8_t mask);
+      void set_preference_hash(uint32_t hash) { preference_hash_ = hash; }
+      void set_partition_switch(uint8_t index, switch_::Switch *sw) {
+        if (index < 4) partition_switches_[index] = sw;
+      }
+      void set_partition_mask(uint8_t mask);
+      void set_partition_enabled(uint8_t index, bool enabled);
+      void reset_partition_mask();
+      uint8_t get_partition_mask() const { return partition_mask_; }
+      bool is_partition_enabled(uint8_t index) const {
+        return index < 4 && ((partition_mask_ >> index) & 1U) != 0;
+      }
+
       uint8_t last_command();
 
       void write(uint8_t command);
@@ -300,6 +315,8 @@ namespace esphome
       void update() override;
       float get_setup_priority() const override;
     protected:
+      void apply_partition_mask_(uint8_t mask, bool save_to_flash);
+
       MicronStore store_;
       InternalGPIOPin *pin_clock_{nullptr};
       InternalGPIOPin *pin_data_{nullptr};
@@ -350,6 +367,13 @@ namespace esphome
       binary_sensor::BinarySensor *night_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *test2_binary_sensor_{nullptr};
 
+      switch_::Switch *partition_switches_[4]{nullptr, nullptr, nullptr, nullptr};
+      ESPPreferenceObject partition_pref_;
+      uint32_t preference_hash_ = 0x4D494352UL;
+      uint8_t default_partition_mask_ = MICRON16_DEFAULT_PARTITION_MASK;
+      uint8_t partition_mask_ = MICRON16_DEFAULT_PARTITION_MASK;
+      bool pref_initialized_ = false;
+
       Deduplicator<uint32_t> status_dedupe_;
 
       uint32_t last_command_ms_ = 0;
@@ -365,6 +389,17 @@ namespace esphome
       uint32_t last_published_sf16_[4]{0, 0, 0, 0};
       bool last_published_connected_ = false;
       std::queue<uint8_t> command_queue_;
+    };
+
+    class MicronPartitionSwitch : public switch_::Switch {
+    public:
+      void set_parent(MicronComponent *parent) { this->parent_ = parent; }
+      void set_partition_index(uint8_t index) { this->partition_index_ = index; }
+
+    protected:
+      void write_state(bool state) override;
+      MicronComponent *parent_{nullptr};
+      uint8_t partition_index_{0};
     };
 
   } // namespace micron

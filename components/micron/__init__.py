@@ -5,7 +5,7 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import automation
 from esphome import pins
-from esphome.components import binary_sensor, text_sensor
+from esphome.components import binary_sensor, switch, text_sensor
 from esphome.cpp_helpers import gpio_pin_expression
 
 from esphome.const import (
@@ -17,13 +17,14 @@ from esphome.const import (
     DEVICE_CLASS_PROBLEM,
     DEVICE_CLASS_SOUND,
     DEVICE_CLASS_CONNECTIVITY,
+    ENTITY_CATEGORY_CONFIG,
     ENTITY_CATEGORY_DIAGNOSTIC,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 CODEOWNERS = ["@muxa","@aschneemaier"]
-AUTO_LOAD = ["binary_sensor", "text_sensor"]
+AUTO_LOAD = ["binary_sensor", "switch", "text_sensor"]
 
 micron_ns = cg.esphome_ns.namespace("micron")
 
@@ -31,14 +32,71 @@ MicronComponent = micron_ns.class_(
     "MicronComponent", cg.PollingComponent
 )
 
+MicronPartitionSwitch = micron_ns.class_("MicronPartitionSwitch", switch.Switch)
 MicronPressAction = micron_ns.class_("MicronPressAction", automation.Action)
 
 CONF_DATA_IN_PIN = "data_in_pin"
 CONF_DATA_OUT_PIN = "data_out_pin"
 CONF_SIREN_IN_PIN = "siren_in_pin"
 CONF_SIREN_OUT_PIN = "siren_out_pin"
+CONF_KEYPAD_PARTITIONS = "keypad_partitions"
+CONF_KEYPAD_PARTITION_A = "keypad_partition_a"
+CONF_KEYPAD_PARTITION_B = "keypad_partition_b"
+CONF_KEYPAD_PARTITION_C = "keypad_partition_c"
+CONF_KEYPAD_PARTITION_D = "keypad_partition_d"
 
 CONF_PRESS_KEYS = "keys"
+
+_PARTITION_BITS = {
+    "A": 0x01,  # DIP 1 (C11)
+    "B": 0x02,  # DIP 2 (C10)
+    "C": 0x04,  # DIP 3 (C9)
+    "D": 0x08,  # DIP 4 (C8)
+}
+
+
+def _validate_keypad_partitions(value):
+    """Accept a list of partitions ([A, B, C, D]), string ("ABCD" / "A,B"), or 4-bit int (0..15)."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        if 0 <= value <= 0x0F:
+            return value
+        raise cv.Invalid("keypad_partitions bitmask must be between 0 and 15 (0x00..0x0F)")
+    if isinstance(value, str):
+        cleaned = value.strip().upper()
+        if cleaned in ("", "NONE"):
+            return 0
+        if cleaned == "ALL":
+            return 0x0F
+        tokens = [t for t in cleaned.replace(",", " ").split() if t]
+        letters = []
+        for tok in tokens:
+            if tok in _PARTITION_BITS:
+                letters.append(tok)
+            else:
+                letters.extend(list(tok))
+        mask = 0
+        for ch in letters:
+            if ch not in _PARTITION_BITS:
+                raise cv.Invalid(f"Invalid partition '{ch}' in keypad_partitions (expected A, B, C, D)")
+            mask |= _PARTITION_BITS[ch]
+        return mask
+    if isinstance(value, (list, tuple)):
+        mask = 0
+        for item in value:
+            key = str(item).strip().upper()
+            if key not in _PARTITION_BITS:
+                raise cv.Invalid(f"Invalid partition '{item}' in keypad_partitions (expected A, B, C, D)")
+            mask |= _PARTITION_BITS[key]
+        return mask
+    raise cv.Invalid("keypad_partitions must be a list (e.g. [A, B, C, D]), string ('ABCD'), or int (0..15)")
+
+
+def _fnv1a_32(text: str) -> int:
+    h = 2166136261
+    for b in text.encode("utf-8"):
+        h = ((h ^ b) * 16777619) & 0xFFFFFFFF
+    return h
+
 
 CONF_CONNECTED = "connected"
 
@@ -92,6 +150,27 @@ CONFIG_SCHEMA = cv.All(
             cv.Required(CONF_DATA_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
             cv.Optional(CONF_SIREN_IN_PIN): cv.All(pins.internal_gpio_input_pin_schema),
             cv.Optional(CONF_SIREN_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
+            cv.Optional(CONF_KEYPAD_PARTITIONS, default=0x0F): _validate_keypad_partitions,
+            cv.Optional(CONF_KEYPAD_PARTITION_A): switch.switch_schema(
+                MicronPartitionSwitch,
+                entity_category=ENTITY_CATEGORY_CONFIG,
+                icon="mdi:alpha-a-box-outline",
+            ),
+            cv.Optional(CONF_KEYPAD_PARTITION_B): switch.switch_schema(
+                MicronPartitionSwitch,
+                entity_category=ENTITY_CATEGORY_CONFIG,
+                icon="mdi:alpha-b-box-outline",
+            ),
+            cv.Optional(CONF_KEYPAD_PARTITION_C): switch.switch_schema(
+                MicronPartitionSwitch,
+                entity_category=ENTITY_CATEGORY_CONFIG,
+                icon="mdi:alpha-c-box-outline",
+            ),
+            cv.Optional(CONF_KEYPAD_PARTITION_D): switch.switch_schema(
+                MicronPartitionSwitch,
+                entity_category=ENTITY_CATEGORY_CONFIG,
+                icon="mdi:alpha-d-box-outline",
+            ),
             cv.Optional(CONF_CONNECTED): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_CONNECTIVITY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -258,6 +337,21 @@ async def to_code(config):
     if CONF_SIREN_OUT_PIN in config:
         pin_siren_out = await gpio_pin_expression(config[CONF_SIREN_OUT_PIN])
         cg.add(var.set_pin_siren_out(pin_siren_out))
+
+    cg.add(var.set_default_partition_mask(config[CONF_KEYPAD_PARTITIONS]))
+    cg.add(var.set_preference_hash(_fnv1a_32(f"micron_keypad_partitions:{config[CONF_ID]}")))
+
+    for idx, key in enumerate((
+        CONF_KEYPAD_PARTITION_A,
+        CONF_KEYPAD_PARTITION_B,
+        CONF_KEYPAD_PARTITION_C,
+        CONF_KEYPAD_PARTITION_D,
+    )):
+        if key in config:
+            sw = await switch.new_switch(config[key])
+            cg.add(sw.set_parent(var))
+            cg.add(sw.set_partition_index(idx))
+            cg.add(var.set_partition_switch(idx, sw))
 
     if CONF_CONNECTED in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_CONNECTED])

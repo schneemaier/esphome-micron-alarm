@@ -465,8 +465,70 @@ namespace esphome
       this->part16_blinking = p_blinking;
     }
 
+    void MicronPartitionSwitch::write_state(bool state) {
+      if (this->parent_ != nullptr) {
+        this->parent_->set_partition_enabled(this->partition_index_, state);
+      } else {
+        this->publish_state(state);
+      }
+    }
+
     uint8_t MicronComponent::last_command() {
       return this->last_command_;
+    }
+
+    void MicronComponent::set_default_partition_mask(uint8_t mask) {
+      this->default_partition_mask_ = mask & 0x0FU;
+      this->partition_mask_ = this->default_partition_mask_;
+      this->store_.processor_.partition_mask_out = this->default_partition_mask_;
+    }
+
+    void MicronComponent::apply_partition_mask_(uint8_t mask, bool save_to_flash) {
+      mask &= 0x0FU;
+      {
+        InterruptLock lock;
+        this->store_.processor_.partition_mask_out = mask;
+      }
+      this->partition_mask_ = mask;
+      if (save_to_flash && this->pref_initialized_) {
+        this->partition_pref_.save(&mask);
+        global_preferences->sync();
+      }
+      for (uint8_t i = 0; i < 4; i++) {
+        if (this->partition_switches_[i] != nullptr) {
+          this->partition_switches_[i]->publish_state(((mask >> i) & 1U) != 0);
+        }
+      }
+    }
+
+    void MicronComponent::set_partition_mask(uint8_t mask) {
+      mask &= 0x0FU;
+      this->apply_partition_mask_(mask, true);
+      ESP_LOGI(TAG, "Keypad partition mask saved: 0x%X (A:%u B:%u C:%u D:%u)",
+               mask, (mask >> 0) & 1U, (mask >> 1) & 1U, (mask >> 2) & 1U, (mask >> 3) & 1U);
+    }
+
+    void MicronComponent::set_partition_enabled(uint8_t index, bool enabled) {
+      if (index >= 4) {
+        return;
+      }
+      uint8_t mask = this->partition_mask_;
+      if (enabled) {
+        mask = static_cast<uint8_t>(mask | (1U << index));
+      } else {
+        mask = static_cast<uint8_t>(mask & ~(1U << index));
+      }
+      this->set_partition_mask(mask);
+    }
+
+    void MicronComponent::reset_partition_mask() {
+      this->apply_partition_mask_(this->default_partition_mask_, true);
+      ESP_LOGI(TAG, "Keypad partition mask reset to YAML default: 0x%X (A:%u B:%u C:%u D:%u)",
+               this->default_partition_mask_,
+               (this->default_partition_mask_ >> 0) & 1U,
+               (this->default_partition_mask_ >> 1) & 1U,
+               (this->default_partition_mask_ >> 2) & 1U,
+               (this->default_partition_mask_ >> 3) & 1U);
     }
 
     void MicronComponent::write(uint8_t command) {
@@ -498,6 +560,24 @@ namespace esphome
         this->pin_siren_out_->digital_write(false);
       }
 
+      // Restore 16-zone virtual DIP / keypad partition mask from flash (falls back to YAML default)
+      this->partition_pref_ = global_preferences->make_preference<uint8_t>(this->preference_hash_, true);
+      this->pref_initialized_ = true;
+      uint8_t saved_mask = this->default_partition_mask_;
+      if (this->partition_pref_.load(&saved_mask) && saved_mask <= 0x0FU) {
+        this->apply_partition_mask_(saved_mask, false);
+        ESP_LOGI(TAG, "Restored keypad partition mask from flash: 0x%X (A:%u B:%u C:%u D:%u)",
+                 saved_mask,
+                 (saved_mask >> 0) & 1U, (saved_mask >> 1) & 1U,
+                 (saved_mask >> 2) & 1U, (saved_mask >> 3) & 1U);
+      } else {
+        this->apply_partition_mask_(this->default_partition_mask_, false);
+        ESP_LOGI(TAG, "Using YAML default keypad partition mask: 0x%X (A:%u B:%u C:%u D:%u)",
+                 this->default_partition_mask_,
+                 (this->default_partition_mask_ >> 0) & 1U, (this->default_partition_mask_ >> 1) & 1U,
+                 (this->default_partition_mask_ >> 2) & 1U, (this->default_partition_mask_ >> 3) & 1U);
+      }
+
       this->store_.setup(this->pin_clock_, this->pin_data_, this->pin_data_out_);
       ESP_LOGCONFIG(TAG, "Setting up Micron...COMPLETED");
     }
@@ -509,6 +589,17 @@ namespace esphome
       LOG_PIN("  Pin Data Out: ", this->pin_data_out_);
       LOG_PIN("  Pin Siren In: ", this->pin_siren_);
       LOG_PIN("  Pin Siren Out: ", this->pin_siren_out_);
+      ESP_LOGCONFIG(TAG, "  Keypad Partitions (16-zone DIP 1-4): 0x%X (A:%u B:%u C:%u D:%u, YAML default: 0x%X)",
+                    this->partition_mask_,
+                    (this->partition_mask_ >> 0) & 1U,
+                    (this->partition_mask_ >> 1) & 1U,
+                    (this->partition_mask_ >> 2) & 1U,
+                    (this->partition_mask_ >> 3) & 1U,
+                    this->default_partition_mask_);
+      LOG_SWITCH("  ", "Keypad Partition A (DIP 1)", this->partition_switches_[0]);
+      LOG_SWITCH("  ", "Keypad Partition B (DIP 2)", this->partition_switches_[1]);
+      LOG_SWITCH("  ", "Keypad Partition C (DIP 3)", this->partition_switches_[2]);
+      LOG_SWITCH("  ", "Keypad Partition D (DIP 4)", this->partition_switches_[3]);
       LOG_BINARY_SENSOR("  ", "Zone 1", this->zone1_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 2", this->zone2_binary_sensor_);
       LOG_BINARY_SENSOR("  ", "Zone 3", this->zone3_binary_sensor_);
@@ -846,8 +937,8 @@ namespace esphome
 
       ESP_LOGD(TAG, "Command: 0x%02x, Status: 0x%08" PRIx32 ", Blinking: 0x%08" PRIx32, command, status, blinking);
       if (board_type == MICRON_TYPE_16ZONE) {
-        ESP_LOGD(TAG, "Subframes: A:%08" PRIx32 " B:%08" PRIx32 " C:%08" PRIx32 " D:%08" PRIx32 ", PartArmed: 0x%x, PartBlink: 0x%x",
-          sf16[0], sf16[1], sf16[2], sf16[3], part_armed, part_blinking);
+        ESP_LOGD(TAG, "Subframes: A:%08" PRIx32 " B:%08" PRIx32 " C:%08" PRIx32 " D:%08" PRIx32 ", PartArmed: 0x%x, PartBlink: 0x%x, KeypadMask: 0x%x",
+          sf16[0], sf16[1], sf16[2], sf16[3], part_armed, part_blinking, this->partition_mask_);
       }
       ESP_LOGD(TAG, "Interrupts: %" PRIu32 ", Glitches: %" PRIu32 ", Bits: %" PRIu32 ", Packets: %" PRIu32 ", Interference: %" PRIu32 ", Commands Sent: %" PRIu32,
         interrupts,

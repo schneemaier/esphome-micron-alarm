@@ -45,6 +45,9 @@ web_server:
     - id: sorting_group_keypad
       name: "Keypad Controls"
       sorting_weight: 10
+    - id: sorting_group_partitions
+      name: "16-Zone Keypad Partitions (DIP 1-4)"
+      sorting_weight: 20
 
 external_components:
   - source:
@@ -67,6 +70,33 @@ micron:
     inverted: true
   siren_out_pin: D8
   update_interval: 60s
+  # 16-zone Z16040C virtual DIP 1-4 partition mask (transmitted on bus cycles C8..C11).
+  # Default when omitted is [A, B, C, D] (0x0F). Ignored on 8-zone panels.
+  # Accepts [A, B, C, D], "ABCD", or 0..15.
+  keypad_partitions: [A, B, C, D]
+  # Optional live switches to reconfigure 16-zone keypad partitions from the ESPHome Web UI
+  # or Home Assistant. Changes are saved immediately to flash (requires restore_from_flash: true)
+  # and persist across reboots.
+  keypad_partition_a:
+    name: "Keypad Partition A (DIP 1)"
+    web_server:
+      sorting_group_id: sorting_group_partitions
+      sorting_weight: 1
+  keypad_partition_b:
+    name: "Keypad Partition B (DIP 2)"
+    web_server:
+      sorting_group_id: sorting_group_partitions
+      sorting_weight: 2
+  keypad_partition_c:
+    name: "Keypad Partition C (DIP 3)"
+    web_server:
+      sorting_group_id: sorting_group_partitions
+      sorting_weight: 3
+  keypad_partition_d:
+    name: "Keypad Partition D (DIP 4)"
+    web_server:
+      sorting_group_id: sorting_group_partitions
+      sorting_weight: 4
   connected:
     name: "Alarm Connected"
   zoneA:
@@ -159,6 +189,16 @@ text:
           }
 
 button:
+  - platform: template
+    name: "Reset Keypad Partitions"
+    icon: "mdi:restore"
+    entity_category: config
+    web_server:
+      sorting_group_id: sorting_group_partitions
+      sorting_weight: 10
+    on_press:
+      - lambda: id(alarm1).reset_partition_mask();
+
   - platform: template
     name: "Key 1"
     web_server:
