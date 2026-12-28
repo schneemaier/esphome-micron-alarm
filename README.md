@@ -1,6 +1,6 @@
 # ESPHome Micron Alarm
 
-ESPHome custom component, Home Assistant integration (with interactive MX-900 Lovelace card), and standalone ESP8266 bench/programming tools for interfacing **Micron** alarm panels (**SCORPION / Lynx** series) using a standard 80 MHz **ESP8266 (Wemos D1 Mini)**.
+ESPHome custom component, Home Assistant integration (with interactive MX-900 Lovelace card), and standalone ESP8266 bench/programming tools for interfacing **Micron** alarm panels (**SCORPION** series) using a standard 80 MHz **ESP8266 (Wemos D1 Mini)**.
 
 ## Current Status & Supported Panels
 
