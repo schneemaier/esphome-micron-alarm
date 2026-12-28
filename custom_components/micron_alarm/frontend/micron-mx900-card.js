@@ -11,7 +11,7 @@
  * `micron_alarm` Home Assistant integration, or with direct ESPHome entities.
  */
 
-const CARD_VERSION = "1.0.0";
+const CARD_VERSION = "0.5.0";
 
 const THEMES = {
   classic_cyan: {

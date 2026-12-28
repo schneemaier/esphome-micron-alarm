@@ -14,6 +14,8 @@ namespace esphome
 {
   namespace micron
   {
+    static const char *const MICRON_COMPONENT_VERSION = "0.5.0";
+
     // Micron board type constants
     static const uint8_t MICRON_TYPE_UNKNOWN = 0;
     static const uint8_t MICRON_TYPE_8ZONE   = 8;

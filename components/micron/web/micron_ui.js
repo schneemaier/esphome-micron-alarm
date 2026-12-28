@@ -221,6 +221,7 @@
       $("devTitle").textContent = d.nm;
       document.title = d.nm + " — Micron MX-900";
     }
+    if (d.v) $("verBadge").textContent = "v" + d.v;
     if (typeof d.ota !== "undefined") {
       otaEnabled = !!d.ota;
       updateOtaUi();
@@ -735,6 +736,7 @@ button.sm{padding:4px 9px;font-size:11.5px}
   <header class="hdr">
     <div class="hdr-l">
       <div><h1 id="devTitle">Micron Alarm</h1><div class="sub" id="devSub">MX-900 ESPHome Interface</div></div>
+      <span class="badge" id="verBadge">v0.5.0</span>
       <span class="badge" id="boardBadge">Detecting…</span>
       <span class="badge"><span class="dot" id="busDot"></span><span id="busLabel">Connecting…</span></span>
     </div>

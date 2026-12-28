@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "micron_alarm"
-VERSION = "1.0.0"
+VERSION = "0.5.0"
 
 PLATFORMS = ["alarm_control_panel"]
 

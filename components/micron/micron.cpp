@@ -641,11 +641,12 @@ namespace esphome
 
       int n = snprintf(
           buf, buf_size,
-          "{\"ok\":%u,\"bt\":%u,\"st\":%" PRIu32 ",\"bl\":%" PRIu32
+          "{\"v\":\"%s\",\"ok\":%u,\"bt\":%u,\"st\":%" PRIu32 ",\"bl\":%" PRIu32
           ",\"pa\":%u,\"pb\":%u,\"sf\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
           "],\"bp\":%u,\"bc\":%" PRIu32 ",\"am\":%u"
           ",\"pm\":%u,\"dpm\":%u,\"sr\":%d,\"pk\":%" PRIu32 ",\"gl\":%" PRIu32
           ",\"cs\":%" PRIu32 ",\"up\":%" PRIu32 ",\"hp\":%" PRIu32 ",\"ota\":%u,\"nm\":\"",
+          MICRON_COMPONENT_VERSION,
           connected ? 1U : 0U,
           static_cast<unsigned>(board_type),
           connected ? raw_status : 0U,
@@ -732,7 +733,7 @@ namespace esphome
     }
 
     void MicronComponent::dump_config() {
-      ESP_LOGCONFIG(TAG, "Micron:");
+      ESP_LOGCONFIG(TAG, "Micron (v%s):", MICRON_COMPONENT_VERSION);
       LOG_PIN("  Pin Clock: ", this->pin_clock_);
       LOG_PIN("  Pin Data: ", this->pin_data_);
       LOG_PIN("  Pin Data Out: ", this->pin_data_out_);

@@ -55,6 +55,8 @@ static const bool DATA_OUT_INVERTED = false;
 
 using namespace micron8z;
 
+static const char *const MICRON_PROGRAMMER_VERSION = "0.5.0";
+
 static ESP8266WebServer server(80);
 static Micron8zBus bus;
 static Z8020Programmer programmer;
@@ -678,7 +680,9 @@ static void setup_wifi() {
 void setup() {
   Serial.begin(115200);
   delay(100);
-  Serial.println("\n=== Micron 8-Zone (Z8020C) & 16-Zone (Z16040C) Settings Programmer ===");
+  Serial.print(F("\n=== Micron 8-Zone (Z8020C) & 16-Zone (Z16040C) Settings Programmer v"));
+  Serial.print(MICRON_PROGRAMMER_VERSION);
+  Serial.println(F(" ==="));
   Serial.printf("8-Zone mapped: %u locs (%u B) | 16-Zone mapped: %u locs (%u B)\n",
                 Z8020_LOC_COUNT, Z8020_BUF_SIZE, Z16040_LOC_COUNT, Z16040_BUF_SIZE);
 

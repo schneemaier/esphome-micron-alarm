@@ -279,6 +279,8 @@ class MicronAlarmControlPanel(AlarmControlPanelEntity):
 
     def _render_command(self, template: str, code: str | None) -> str:
         clean_code = (code or "").strip()
+        if clean_code.endswith("#") and template.strip().endswith("{code}#") and not template.strip().endswith("##"):
+            return template.replace("{code}#", clean_code).strip()
         return template.replace("{code}", clean_code).strip()
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:

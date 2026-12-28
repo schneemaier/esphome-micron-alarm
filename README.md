@@ -221,9 +221,9 @@ For both **`Micron SCORPION Z8020C`** (8-zone, 24-bit) and **`Micron SCORPION Z1
 
 ## Home Assistant Integration & MX-900 Lovelace Card
 
-This repository includes a **HACS-compatible Home Assistant custom integration** in [`custom_components/micron_alarm/`](custom_components/micron_alarm/) that wraps your ESPHome Micron device into:
+This repository includes a **Home Assistant Marketplace** custom integration (also compatible with legacy HACS on HA `< 2026.11`) in [`custom_components/micron_alarm/`](custom_components/micron_alarm/) that wraps your ESPHome Micron device into:
 
-1. A native **`alarm_control_panel`** entity with UI Config Flow, automatic ESPHome entity discovery, 2 Hz blink detection (`off` / `on` / `blinking`), configurable arm/disarm key templates, and the `micron_alarm.send_keys` service.
+1. A native **`alarm_control_panel`** entity with UI Config Flow, automatic ESPHome entity discovery, `disarmed` / `arming` / `armed_away` / `armed_night` / `pending` / `triggered` states, 2 Hz blink detection (`off` / `on` / `blinking`), configurable arm/disarm key templates, and the `micron_alarm.send_keys` service.
 2. An auto-registered **interactive MX-900 Lovelace keypad card** (`custom:micron-mx900-card`) faithfully modeled on the physical Micron MX-900 keypad (shared 2×8 LCD screen for both **8-zone** and **16-zone** panels, live AC/Fault/Bell/Moon/Lock icons, animated bell clapper, backlit interactive keys `1–9`, `*`, `0`, `#`, `F1–F3`, and a visual card editor):
 
 ```yaml
@@ -231,6 +231,6 @@ type: custom:micron-mx900-card
 entity: alarm_control_panel.micron_alarm
 ```
 
-See [`custom_components/micron_alarm/README.md`](custom_components/micron_alarm/README.md) for HACS/manual installation and configuration instructions.
+See [`custom_components/micron_alarm/README.md`](custom_components/micron_alarm/README.md) for **Home Assistant Marketplace** (`Settings → Marketplace → Add from link`) and manual installation instructions.
 
 ![HA Entities](ha-entities.png)

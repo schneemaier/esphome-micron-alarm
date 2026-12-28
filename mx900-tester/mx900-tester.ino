@@ -22,6 +22,8 @@
 
 using namespace micron_tester;
 
+static const char *const MX900_TESTER_VERSION = "0.5.0";
+
 // ============================================================================
 // USER CONFIGURATION
 // ============================================================================
@@ -1130,7 +1132,9 @@ static void drain_rx_ring() {
 void setup() {
   Serial.begin(115200);
   delay(150);
-  Serial.println(F("\n=== Micron MX-900 Bench Emulator & Protocol Tester ==="));
+  Serial.print(F("\n=== Micron MX-900 Bench Emulator & Protocol Tester v"));
+  Serial.print(MX900_TESTER_VERSION);
+  Serial.println(F(" ==="));
 
   // Configure bus pins safely in idle state BEFORE starting Timer1
   pinMode(PIN_CLK_OUT, OUTPUT);
