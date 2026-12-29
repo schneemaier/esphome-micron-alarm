@@ -20,25 +20,52 @@ ESPHome custom component, Home Assistant integration (with interactive MX-900 Lo
 
 ---
 
-## Hardware Schematic
+## Hardware Schematics (Rev 1.0 & Rev 2.0)
 
-![Schematic](Schematic.png)
+Two hardware board revisions are supported by the same firmware using the `board_revision` configuration option:
 
-PDF version: [Schematic.pdf](Schematic.pdf)
+| Board Revision | `CLOCK` / `DATA` Input Stage | 8-Bit I2C Port Expander (`PCF8574`) | YAML `board_revision` | Schematic Files |
+|---|---|---|---|---|
+| **Rev 2.0** *(Recommended)* | **Active NPN inverter** (`Q3`/`Q4` `BC182` / `2N2222`, `22 kΩ / 10 kΩ / 4.7 kΩ`) — `~2.1 V` noise threshold, `< 1 µs` edges; **optional passive `10 kΩ / 3 kΩ` divider fallback** shown in dashed Option B | **Optional** `PCF8574` (`0x20`) / `PCF8574A` (`0x38`) on `D7` (`SDA`) / `D3` (`SCL`) with **8× `1N4148` diode-protected inputs (`IN1–IN8`)**, runtime auto-detected at boot | `rev2` *(or `rev2_passive` if using passive divider fallback)* | [Schematic-rev2.svg](Schematic-rev2.svg) · [Schematic-rev2.png](Schematic-rev2.png) · [Schematic-rev2.pdf](Schematic-rev2.pdf) |
+| **Rev 1.0** *(Legacy)* | Passive voltage dividers (`10 kΩ / 3 kΩ`, non-inverting) | None | `rev1` *(default)* | [Schematic-rev1.png](Schematic-rev1.png) · [Schematic-rev1.pdf](Schematic-rev1.pdf) |
+
+### Board Rev 2.0 Schematic (Active Bus Inputs + Passive Fallback + Optional 8-Ch Expander)
+
+![Schematic Rev 2.0](Schematic-rev2.png)
+
+Vector & PDF versions: [Schematic-rev2.svg](Schematic-rev2.svg) | [Schematic-rev2.pdf](Schematic-rev2.pdf)
+
+### Board Rev 1.0 Schematic (Passive Dividers, No Port Expander)
+
+<details>
+<summary>Show Rev 1.0 Schematic (Passive Dividers)</summary>
+
+![Schematic Rev 1.0](Schematic-rev1.png)
+
+PDF version: [Schematic-rev1.pdf](Schematic-rev1.pdf)
+
+</details>
+
+### Wemos D1 Mini Pinout
 
 | Wemos D1 Mini Pin | Config Key | Notes |
 |---|---|---|
-| `D1` (`GPIO5`) | `clock_pin` (`inverted: true`) | Single `ANY_EDGE` interrupt pin |
-| `D2` (`GPIO4`) | `data_in_pin` (`inverted: true`) | Bus data input via voltage divider |
-| `D5` (`GPIO14`) | `data_out_pin` | Open-collector NPN driver to pull `DATA` low |
+| `D1` (`GPIO5`) | `clock_pin` | Single `ANY_EDGE` interrupt pin (`inverted: false` on `rev2`; `inverted: true` on `rev1` / `rev2_passive` — set automatically by `board_revision`) |
+| `D2` (`GPIO4`) | `data_in_pin` | Bus data input (`inverted: false` on `rev2`; `inverted: true` on `rev1` / `rev2_passive` — set automatically by `board_revision`) |
+| `D5` (`GPIO14`) | `data_out_pin` | Open-collector NPN driver (`Q1`) to pull `DATA` low |
 | `D6` (`GPIO12`) | `siren_in_pin` *(optional, `inverted: true`)* | Siren status input |
-| `D8` (`GPIO15`) | `siren_out_pin` *(optional)* | Siren output control |
+| `D8` (`GPIO15`) | `siren_out_pin` *(optional)* | Siren output control (`Q2`) |
+| `D7` (`GPIO13`) | `i2c.sda` *(optional, Rev 2.0)* | I2C `SDA` to optional `PCF8574` / `PCF8574A` (`4.7 kΩ` pull-up to `3.3 V`) |
+| `D3` (`GPIO0`) | `i2c.scl` *(optional, Rev 2.0)* | I2C `SCL` to optional `PCF8574` / `PCF8574A` (`4.7 kΩ` pull-up to `3.3 V` — keeps `GPIO0` HIGH at boot even if all 8 panel outputs `IN1–IN8` are LOW!) |
+| `A0` (`ADC0`) | Voltage sensor *(optional)* | `300 kΩ / 100 kΩ` divider for `+13 V` bus / battery sense |
+
+> **Optional 8-Channel `PCF8574` Diode Inputs (`output1`–`output8`):** Each channel `P0–P7` uses a reverse-blocking `1N4148` diode (cathode toward the external `H2` terminal), a `10 kΩ` pull-up to `3.3 V`, and a `100 nF` EMI filter capacitor (`BAT85` Schottky may be substituted as an optional drop-in). This safely reads both open-collector-to-GND and `0 V / 12 V` Micron panel outputs (`OUT1–OUT2` on 8-zone `Z8020C`, `OUT1–OUT4` on 16-zone `Z16040C`, plus spare 12 V-safe AUX inputs on the remaining channels). If the `PCF8574` is **not installed**, firmware auto-detects its absence at boot and continues normally with zero errors or false-`ON` readings.
 
 ---
 
 ## Bus Protocol Notes
 
-Physical `CLOCK` idles **HIGH (~12–13.8 V)** and `DATA` is open-collector **active-LOW** (hence `inverted: true` on `clock_pin` and `data_in_pin`). The two directions use opposite clock phases:
+Physical `CLOCK` idles **HIGH (~12–13.8 V)** and `DATA` is open-collector **active-LOW** (so passive dividers on `rev1` / `rev2_passive` use `inverted: true`, whereas the hardware-inverting `Q3`/`Q4` NPN input stages on `rev2` use `inverted: false` — handled automatically by `board_revision`). The two directions use opposite clock phases:
 
 1. **Keypad → Panel (`C0..C7` on 8-zone; `C0..C11` on 16-zone):**
    - Cycle `C0` falling edge is the start pulse (`bit 7 = 0`).
@@ -82,19 +109,27 @@ esp8266:
   board: d1_mini
   restore_from_flash: true   # Required for persisting partition switch changes across reboots
 
+# Optional (Rev 2.0): I2C bus for auto-detected PCF8574 / PCF8574A 8-channel input expander.
+# Safe to keep even if no expander is installed (Rev 1.0 boards may also omit this block).
+i2c:
+  id: bus_i2c
+  sda: D7
+  scl: D3
+  scan: false
+
 micron:
   id: alarm1
-  clock_pin:
-    number: D1
-    inverted: true
-  data_in_pin:
-    number: D2
-    inverted: true
+  board_revision: rev2       # rev1 (passive, default) | rev2 (active NPN) | rev2_passive (Rev 2 passive fallback)
+  clock_pin: D1
+  data_in_pin: D2
   data_out_pin: D5
   siren_in_pin:       # optional
     number: D6
     inverted: true
   siren_out_pin: D8   # optional
+  i2c_id: bus_i2c            # optional (auto-probes 0x20, falls back to 0x38 for PCF8574A)
+  expander_address: 0x20     # optional (default: 0x20)
+  expander_inverted: true    # optional (default: true — active-LOW diode inputs)
   update_interval: 60s
 
   # 16-zone Z16040C virtual DIP 1-4 partition mask (default: [A, B, C, D] = 0x0F).
@@ -114,6 +149,8 @@ micron:
 
   connected:
     name: "Alarm Connected"
+  expander_connected:        # optional diagnostic sensor (ON when PCF8574/PCF8574A detected)
+    name: "Alarm Expander Connected"
   zoneA:
     name: "Alarm Partition A Armed"
   zoneB:
@@ -137,6 +174,11 @@ micron:
   zone1:
     name: "Alarm Presence Zone 1"
   # ... zone2..zone8 (and zone9..zone16 for 16-zone panels)
+  output1:                   # optional PCF8574 inputs output1..output8 (OUT1-4 + AUX)
+    name: "Alarm Output 1"
+  output2:
+    name: "Alarm Output 2"
+  # ... output3..output8
   siren:
     name: "Siren Status"
   keypad:
@@ -149,10 +191,10 @@ micron:
 
 ### Built-in MX-900 ESPHome Web UI
 
-When `web_server:` is enabled, the component automatically registers an embedded, 100% offline **MX-900 Web UI** (~12.1 KB gzipped in `PROGMEM`, compared to ~78 KB for ESPHome's built-in v3 `local: true` bundle — keeping total ESP8266 flash usage well below 50%):
+When `web_server:` is enabled, the component automatically registers an embedded, 100% offline **MX-900 Web UI** (~13.9 KB gzipped in `PROGMEM`, compared to ~78 KB for ESPHome's built-in v3 `local: true` bundle — keeping total ESP8266 flash usage well below 50%):
 
 - **Top-left:** Authentic interactive **MX-900 Keypad** with live 2×8 LCD (`Zones 1–16`, AC/Battery plug, Fault `!`, animated ringing Bell, Night Moon, Open/Closed/Alarm Padlock, 2×2 `A/B/C/D` partition grid), working backlit keypad buttons (`1–9`, `*`, `0`, `#`, `F1–F3`), quick key-sequence box, and recent keypad history (`TXT` / `HEX`).
-- **Top-right:** **OTA Firmware Update** panel (drag-and-drop `.bin` flashing via `POST /update` with live progress bar and automatic reconnect), persistent **16-Zone Keypad Partitions (DIP 1–4)** toggles + Reset, and live bus/system diagnostics.
+- **Top-right:** **OTA Firmware Update** panel (drag-and-drop `.bin` flashing via `POST /update` with live progress bar and automatic reconnect), persistent **16-Zone Keypad Partitions (DIP 1–4)** toggles + Reset (hidden in 8-zone mode), live **Expander Inputs (`IN1–IN8`)** card (automatically shown only when a `PCF8574`/`PCF8574A` is detected), and live bus/hardware diagnostics.
 - **Bottom (full width):** Real-time color-coded **ESPHome Logs** console streamed via `/events` SSE with search filter, auto-scroll, pause, clear, copy, and `.log` download.
 
 To serve the MX-900 Web UI directly at `http://<device-ip>/` (with zero external internet requests) and enable browser OTA updates:

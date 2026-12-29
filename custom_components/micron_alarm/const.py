@@ -48,6 +48,7 @@ ATTR_KEYS = "keys"
 # Logical slots discovered from the ESPHome Micron device
 PARTITION_KEYS = ("A", "B", "C", "D")
 BEEP_KEYS = ("A", "B", "C", "D")
+OUTPUT_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8")
 KEYPAD_BUTTON_KEYS = (
     "1",
     "2",

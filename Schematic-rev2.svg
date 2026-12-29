@@ -1,0 +1,750 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1160" viewBox="0 0 1680 1160">
+<rect x="0" y="0" width="1680" height="1160" fill="#f8fafc"/>
+<rect x="14" y="14" width="1652" height="1132" fill="#ffffff" stroke="#334155" stroke-width="2.2"/>
+<rect x="20" y="20" width="1640" height="1120" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+<text x="34" y="47" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="start">MICRON SCORPION ALARM INTERFACE — REV 2.0 ELECTRICAL SCHEMATIC</text>
+<text x="34" y="67" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Wemos D1 Mini (ESP8266) · Active NPN CLOCK/DATA Inputs (with Optional Passive Fallback) · Optional 8-Ch PCF8574 Diode-Input Expander (IN1–IN8)</text>
+<rect x="1446" y="28" width="200" height="44" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="1546" y="47" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#1d4ed8" text-anchor="middle">BOARD REV: 2.0</text>
+<text x="1546" y="63" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="middle">Rev 1.0 → Schematic-rev1</text>
+<line x1="30" y1="80" x2="1650" y2="80" stroke="#cbd5e1" stroke-width="1.2" stroke-linecap="round"/>
+<rect x="34" y="94" width="400" height="384" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="46" y="115" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#0f172a" text-anchor="start">1. Microcontroller — U1: Wemos D1 Mini (ESP8266)</text>
+<rect x="150" y="134" width="168" height="270" rx="4" fill="#fefce8" stroke="#854d0e" stroke-width="2.0"/>
+<text x="234.0" y="158" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#713f12" text-anchor="middle">U1: Wemos D1 Mini</text>
+<text x="234.0" y="174" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#854d0e" text-anchor="middle">ESP8266 (80 MHz)</text>
+<text x="158" y="200" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">RST</text>
+<circle cx="150" cy="196" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="134" y1="196" x2="147" y2="196" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="128" y1="192" x2="136" y2="200" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="128" y1="200" x2="136" y2="192" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="158" y="227" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">A0</text>
+<circle cx="150" cy="223" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="126" y1="223" x2="147" y2="223" stroke="#d97706" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="126,223 118,213 72,213 72,233 118,233" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="115" y="227" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#b45309" text-anchor="end">VS</text>
+<text x="158" y="254" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">D0</text>
+<circle cx="150" cy="250" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="134" y1="250" x2="147" y2="250" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="128" y1="246" x2="136" y2="254" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="128" y1="254" x2="136" y2="246" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="158" y="281" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">D5</text>
+<circle cx="150" cy="277" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="126" y1="277" x2="147" y2="277" stroke="#059669" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="126,277 118,267 72,267 72,287 118,287" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="115" y="281" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#047857" text-anchor="end">DAO</text>
+<text x="158" y="308" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">D6</text>
+<circle cx="150" cy="304" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="126" y1="304" x2="147" y2="304" stroke="#e11d48" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="126,304 118,294 72,294 72,314 118,314" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="115" y="308" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#be123c" text-anchor="end">SNI</text>
+<text x="158" y="335" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">D7</text>
+<circle cx="150" cy="331" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="126" y1="331" x2="147" y2="331" stroke="#7c3aed" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="126,331 118,321 72,321 72,341 118,341" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="115" y="335" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#6d28d9" text-anchor="end">SDA</text>
+<text x="158" y="362" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">D8</text>
+<circle cx="150" cy="358" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="126" y1="358" x2="147" y2="358" stroke="#e11d48" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="126,358 118,348 72,348 72,368 118,368" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="115" y="362" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#be123c" text-anchor="end">SNO</text>
+<text x="158" y="389" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="start">3V3</text>
+<circle cx="150" cy="385" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="126" y1="385" x2="147" y2="385" stroke="#dc2626" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="126,385 118,375 72,375 72,395 118,395" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="115" y="389" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#b91c1c" text-anchor="end">+3V3</text>
+<text x="310" y="200" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">TX</text>
+<circle cx="318" cy="196" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="196" x2="334" y2="196" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="332" y1="192" x2="340" y2="200" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="332" y1="200" x2="340" y2="192" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="310" y="227" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">RX</text>
+<circle cx="318" cy="223" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="223" x2="334" y2="223" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="332" y1="219" x2="340" y2="227" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="332" y1="227" x2="340" y2="219" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="310" y="254" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">D1</text>
+<circle cx="318" cy="250" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="250" x2="342" y2="250" stroke="#2563eb" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="342,250 350,240 396,240 396,260 350,260" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="353" y="254" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1d4ed8" text-anchor="start">CLI</text>
+<text x="310" y="281" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">D2</text>
+<circle cx="318" cy="277" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="277" x2="342" y2="277" stroke="#2563eb" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="342,277 350,267 396,267 396,287 350,287" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="353" y="281" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1d4ed8" text-anchor="start">DAI</text>
+<text x="310" y="308" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">D3</text>
+<circle cx="318" cy="304" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="304" x2="342" y2="304" stroke="#7c3aed" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="342,304 350,294 396,294 396,314 350,314" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="353" y="308" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#6d28d9" text-anchor="start">SCL</text>
+<text x="310" y="335" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">D4</text>
+<circle cx="318" cy="331" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="331" x2="334" y2="331" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="332" y1="327" x2="340" y2="335" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="332" y1="335" x2="340" y2="327" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="310" y="362" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">GND</text>
+<circle cx="318" cy="358" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="358" x2="342" y2="358" stroke="#334155" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="342,358 350,348 396,348 396,368 350,368" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text x="353" y="362" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#0f172a" text-anchor="start">GND</text>
+<text x="310" y="389" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="end">5V</text>
+<circle cx="318" cy="385" r="3.0" fill="#ffffff" stroke="#854d0e" stroke-width="1.6"/>
+<line x1="321" y1="385" x2="342" y2="385" stroke="#ea580c" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="342,385 350,375 396,375 396,395 350,395" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="353" y="389" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#c2410c" text-anchor="start">+5V</text>
+<text x="46" y="426" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#334155" text-anchor="start">• D1/D2/D5: Bus RX/TX  |  D6/D8: Optional Siren  |  A0: 13V Sense</text>
+<text x="46" y="443" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#334155" text-anchor="start">• D7 (GPIO13) = SDA, D3 (GPIO0) = SCL for optional PCF8574.</text>
+<text x="46" y="460" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#6d28d9" text-anchor="start">• 4.7kΩ I2C pull-ups keep GPIO0 HIGH at boot even if IN1–IN8 are LOW.</text>
+<rect x="34" y="492" width="400" height="224" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="46" y="513" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#0f172a" text-anchor="start">2. Alarm Panel Connections — H1 (5-Pin Header)</text>
+<rect x="214" y="536" width="46" height="134" rx="4" fill="#f8fafc" stroke="#334155" stroke-width="2.0"/>
+<text x="237.0" y="529" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">H1 (2.54mm)</text>
+<circle cx="228" cy="554" r="4.5" fill="#1e293b"/>
+<text x="244" y="558" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="middle">1</text>
+<text x="270" y="558" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Siren N/O</text>
+<line x1="166" y1="554" x2="214" y2="554" stroke="#e11d48" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="166,554 158,544 110,544 110,564 158,564" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="155" y="558" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#be123c" text-anchor="end">SRN</text>
+<circle cx="228" cy="578" r="4.5" fill="#1e293b"/>
+<text x="244" y="582" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="middle">2</text>
+<text x="270" y="582" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Panel +12/13.8V</text>
+<line x1="166" y1="578" x2="214" y2="578" stroke="#b91c1c" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="166,578 158,568 110,568 110,588 158,588" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="155" y="582" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#b91c1c" text-anchor="end">+13V</text>
+<circle cx="228" cy="602" r="4.5" fill="#1e293b"/>
+<text x="244" y="606" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="middle">3</text>
+<text x="270" y="606" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Panel Common GND</text>
+<line x1="166" y1="602" x2="214" y2="602" stroke="#334155" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="166,602 158,592 110,592 110,612 158,612" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text x="155" y="606" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#0f172a" text-anchor="end">GND</text>
+<circle cx="228" cy="626" r="4.5" fill="#1e293b"/>
+<text x="244" y="630" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="middle">4</text>
+<text x="270" y="630" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Bus Clock (Blue)</text>
+<line x1="166" y1="626" x2="214" y2="626" stroke="#1d4ed8" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="166,626 158,616 110,616 110,636 158,636" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="155" y="630" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e40af" text-anchor="end">CLK</text>
+<circle cx="228" cy="650" r="4.5" fill="#1e293b"/>
+<text x="244" y="654" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e293b" text-anchor="middle">5</text>
+<text x="270" y="654" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Bus Data (Yellow)</text>
+<line x1="166" y1="650" x2="214" y2="650" stroke="#15803d" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="166,650 158,640 110,640 110,660 158,660" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="155" y="654" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#166534" text-anchor="end">DAT</text>
+<text x="46" y="698" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">Note: SRN connects to the panel Siren / N/O terminal (optional).</text>
+<rect x="34" y="730" width="400" height="194" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="46" y="751" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#0f172a" text-anchor="start">3. Power Step-Down Module (13V → 5V)</text>
+<rect x="104" y="774" width="152" height="114" rx="4" fill="#f0fdf4" stroke="#15803d" stroke-width="2.0"/>
+<text x="166.0" y="822" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#166534" text-anchor="middle">U2</text>
+<text x="166.0" y="839" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#166534" text-anchor="middle">Buck 13V→5V</text>
+<text x="166.0" y="855" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#475569" text-anchor="middle">(HeSai / Mini360)</text>
+<text x="248" y="798" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">VO+</text>
+<circle cx="256" cy="794" r="3.0" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/>
+<line x1="259" y1="794" x2="300" y2="794" stroke="#ea580c" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="300,794 308,784 352,784 352,804 308,804" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="311" y="798" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#c2410c" text-anchor="start">+5V</text>
+<text x="248" y="822" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">GND</text>
+<circle cx="256" cy="818" r="3.0" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/>
+<line x1="259" y1="818" x2="380" y2="818" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="380" y1="818" x2="380" y2="830" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="369" y1="830" x2="391" y2="830" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="373" y1="835" x2="387" y2="835" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="377" y1="840" x2="383" y2="840" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="380" y="852" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<text x="248" y="846" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">IN+</text>
+<circle cx="256" cy="842" r="3.0" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/>
+<line x1="259" y1="842" x2="300" y2="842" stroke="#b91c1c" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="300,842 308,832 354,832 354,852 308,852" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="311" y="846" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#b91c1c" text-anchor="start">+13V</text>
+<text x="248" y="870" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">EN</text>
+<circle cx="256" cy="866" r="3.0" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/>
+<line x1="259" y1="866" x2="276" y2="866" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="274" y1="862" x2="282" y2="870" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="274" y1="870" x2="282" y2="862" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="46" y="910" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#b91c1c" text-anchor="start">Adjust output to 5.0V before connecting Wemos D1 Mini.</text>
+<rect x="34" y="938" width="400" height="188" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="46" y="959" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#0f172a" text-anchor="start">4. Battery / Bus Voltage Sensor (A0 = VS)</text>
+<polygon points="108,1024 100,1014 54,1014 54,1034 100,1034" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="97" y="1028" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#b91c1c" text-anchor="end">+13V</text>
+<line x1="108" y1="1024" x2="134" y2="1024" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polyline points="134.0,1024.0 142.0,1024.0 146.7,1018.0 156.0,1030.0 165.3,1018.0 174.7,1030.0 184.0,1018.0 193.3,1030.0 198.0,1024.0 206.0,1024.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="170.0" y="1013" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R22</text>
+<text x="170.0" y="1042" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">300kΩ</text>
+<line x1="206" y1="1024" x2="250" y2="1024" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="228" cy="1024" r="3.5" fill="#1a4d2e"/>
+<line x1="228" y1="1024" x2="228" y2="990" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="228" y1="990" x2="260" y2="990" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="260,990 268,980 306,980 306,1000 268,1000" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="271" y="994" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#b45309" text-anchor="start">VS</text>
+<polyline points="250.0,1024.0 258.0,1024.0 262.7,1018.0 272.0,1030.0 281.3,1018.0 290.7,1030.0 300.0,1018.0 309.3,1030.0 314.0,1024.0 322.0,1024.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="286.0" y="1013" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R21</text>
+<text x="286.0" y="1042" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">100kΩ</text>
+<line x1="322" y1="1024" x2="354" y2="1024" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="354" y1="1024" x2="354" y2="1038" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="343" y1="1038" x2="365" y2="1038" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="347" y1="1043" x2="361" y2="1043" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="351" y1="1048" x2="357" y2="1048" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="354" y="1060" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<text x="46" y="1088" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="start">4:1 divider (13.8V → 3.45V into Wemos A0 internal 220k/100k divider).</text>
+<text x="46" y="1106" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#475569" text-anchor="start">Optional: omit R21/R22 if voltage sensing is not needed.</text>
+<rect x="450" y="94" width="580" height="496" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="464" y="115" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.2" font-weight="bold" fill="#0f172a" text-anchor="start">5. CLOCK &amp; DATA Bus Input Stages (Rev 2.0 Active + Passive Fallback)</text>
+<text x="464" y="133" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.6" font-weight="bold" fill="#1d4ed8" text-anchor="start">OPTION A (Default — board_revision: rev2): Active NPN Inverter Stages (Q3, Q4)</text>
+<polygon points="522,234 514,224 472,224 472,244 514,244" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="511" y="238" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e40af" text-anchor="end">CLK</text>
+<line x1="522" y1="234" x2="540" y2="234" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polyline points="540.0,234.0 548.0,234.0 552.8,228.0 562.5,240.0 572.2,228.0 581.8,240.0 591.5,228.0 601.2,240.0 606.0,234.0 614.0,234.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="577.0" y="223" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R1</text>
+<text x="577.0" y="252" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">22kΩ</text>
+<line x1="614" y1="234" x2="695" y2="234" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="646" cy="234" r="3.5" fill="#1a4d2e"/>
+<polyline points="646.0,236.0 646.0,243.0 640.0,245.8 652.0,251.5 640.0,257.2 652.0,262.8 640.0,268.5 652.0,274.2 646.0,277.0 646.0,284.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="635" y="259.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="end">R2</text>
+<text x="635" y="271.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="end">10kΩ</text>
+<line x1="646" y1="284" x2="646" y2="291" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="635" y1="291" x2="657" y2="291" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="639" y1="296" x2="653" y2="296" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="643" y1="301" x2="649" y2="301" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="720" cy="234" r="19" fill="#fffbeb" stroke="#1e3a8a" stroke-width="1.9"/>
+<line x1="695" y1="234" x2="714" y2="234" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="714" y1="222" x2="714" y2="246" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="714" y1="229" x2="733" y2="219" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="219" x2="733" y2="210" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="714" y1="239" x2="733" y2="249" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="249" x2="733" y2="258" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="732,248 723,247 727,241" fill="#1e3a8a"/>
+<text x="699" y="226" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="end">B</text>
+<text x="739" y="219" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">C</text>
+<text x="739" y="255" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">E</text>
+<text x="745" y="232" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#1e3a8a" text-anchor="start">Q3</text>
+<text x="745" y="246" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="start">BC182 / 2N2222</text>
+<line x1="733" y1="258" x2="733" y2="284" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="284" x2="733" y2="291" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="722" y1="291" x2="744" y2="291" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="726" y1="296" x2="740" y2="296" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="730" y1="301" x2="736" y2="301" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="733" y="313" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<line x1="733" y1="210" x2="733" y2="206" stroke="#1d4ed8" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="206" x2="948" y2="206" stroke="#1d4ed8" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="886" cy="206" r="3.5" fill="#1d4ed8"/>
+<polyline points="886.0,160.0 886.0,167.0 880.0,169.7 892.0,175.0 880.0,180.3 892.0,185.7 880.0,191.0 892.0,196.3 886.0,199.0 886.0,206.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="897" y="182.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="start">R17</text>
+<text x="897" y="194.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="start">4.7kΩ</text>
+<line x1="886" y1="160" x2="886" y2="150" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="876" y1="150" x2="896" y2="150" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+<text x="886" y="145" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#dc2626" text-anchor="middle">+3V3</text>
+<polygon points="948,206 956,196 1000,196 1000,216 956,216" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="959" y="210" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1d4ed8" text-anchor="start">CLI</text>
+<line x1="466" y1="316" x2="1014" y2="316" stroke="#e2e8f0" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="4,4"/>
+<polygon points="522,392 514,382 472,382 472,402 514,402" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="511" y="396" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#166534" text-anchor="end">DAT</text>
+<line x1="522" y1="392" x2="540" y2="392" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polyline points="540.0,392.0 548.0,392.0 552.8,386.0 562.5,398.0 572.2,386.0 581.8,398.0 591.5,386.0 601.2,398.0 606.0,392.0 614.0,392.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="577.0" y="381" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R3</text>
+<text x="577.0" y="410" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">22kΩ</text>
+<line x1="614" y1="392" x2="695" y2="392" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="646" cy="392" r="3.5" fill="#1a4d2e"/>
+<polyline points="646.0,394.0 646.0,401.0 640.0,403.8 652.0,409.5 640.0,415.2 652.0,420.8 640.0,426.5 652.0,432.2 646.0,435.0 646.0,442.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="635" y="417.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="end">R4</text>
+<text x="635" y="429.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="end">10kΩ</text>
+<line x1="646" y1="442" x2="646" y2="449" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="635" y1="449" x2="657" y2="449" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="639" y1="454" x2="653" y2="454" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="643" y1="459" x2="649" y2="459" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="720" cy="392" r="19" fill="#fffbeb" stroke="#1e3a8a" stroke-width="1.9"/>
+<line x1="695" y1="392" x2="714" y2="392" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="714" y1="380" x2="714" y2="404" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="714" y1="387" x2="733" y2="377" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="377" x2="733" y2="368" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="714" y1="397" x2="733" y2="407" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="407" x2="733" y2="416" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="732,406 723,405 727,399" fill="#1e3a8a"/>
+<text x="699" y="384" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="end">B</text>
+<text x="739" y="377" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">C</text>
+<text x="739" y="413" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">E</text>
+<text x="745" y="390" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#1e3a8a" text-anchor="start">Q4</text>
+<text x="745" y="404" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="start">BC182 / 2N2222</text>
+<line x1="733" y1="416" x2="733" y2="442" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="442" x2="733" y2="449" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="722" y1="449" x2="744" y2="449" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="726" y1="454" x2="740" y2="454" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="730" y1="459" x2="736" y2="459" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="733" y1="368" x2="733" y2="364" stroke="#1d4ed8" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="733" y1="364" x2="948" y2="364" stroke="#1d4ed8" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="886" cy="364" r="3.5" fill="#1d4ed8"/>
+<polyline points="886.0,318.0 886.0,325.0 880.0,327.7 892.0,333.0 880.0,338.3 892.0,343.7 880.0,349.0 892.0,354.3 886.0,357.0 886.0,364.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="897" y="340.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="start">R18</text>
+<text x="897" y="352.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="start">4.7kΩ</text>
+<line x1="886" y1="318" x2="886" y2="308" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="876" y1="308" x2="896" y2="308" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+<text x="886" y="303" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#dc2626" text-anchor="middle">+3V3</text>
+<polygon points="948,364 956,354 1000,354 1000,374 956,374" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="959" y="368" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1d4ed8" text-anchor="start">DAI</text>
+<text x="756" y="456" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.2" font-weight="bold" fill="#374151" text-anchor="start">GND</text>
+<rect x="464" y="468" width="552" height="112" rx="5" fill="#f8fafc" stroke="#64748b" stroke-width="1.4" stroke-dasharray="6,4"/>
+<text x="476" y="486" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#334155" text-anchor="start">OPTION B (Optional Fallback — board_revision: rev2_passive): Passive Dividers (Omit Q3/Q4)</text>
+<polygon points="526,536 518,526 480,526 480,546 518,546" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="515" y="540" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1e40af" text-anchor="end">CLK</text>
+<line x1="526" y1="536" x2="538" y2="536" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<polyline points="538.0,536.0 546.0,536.0 549.8,530.0 557.5,542.0 565.2,530.0 572.8,542.0 580.5,530.0 588.2,542.0 592.0,536.0 600.0,536.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="569.0" y="553" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.2" font-weight="bold" fill="#7c2d12" text-anchor="middle">R1b (10kΩ)</text>
+<line x1="600" y1="536" x2="636" y2="536" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="618" cy="536" r="3.5" fill="#1a4d2e"/>
+<line x1="618" y1="536" x2="618" y2="508" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="618" y1="508" x2="646" y2="508" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<polygon points="646,508 654,498 692,498 692,518 654,518" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="657" y="512" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1d4ed8" text-anchor="start">CLI</text>
+<polyline points="636.0,536.0 644.0,536.0 647.7,530.0 655.0,542.0 662.3,530.0 669.7,542.0 677.0,530.0 684.3,542.0 688.0,536.0 696.0,536.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="666.0" y="553" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.2" font-weight="bold" fill="#7c2d12" text-anchor="middle">R2b (3kΩ)</text>
+<line x1="696" y1="536" x2="714" y2="536" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="714" y1="536" x2="714" y2="545" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="703" y1="545" x2="725" y2="545" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="707" y1="550" x2="721" y2="550" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="711" y1="555" x2="717" y2="555" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<polygon points="790,536 782,526 744,526 744,546 782,546" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="779" y="540" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#166534" text-anchor="end">DAT</text>
+<line x1="790" y1="536" x2="802" y2="536" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<polyline points="802.0,536.0 810.0,536.0 813.8,530.0 821.5,542.0 829.2,530.0 836.8,542.0 844.5,530.0 852.2,542.0 856.0,536.0 864.0,536.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="833.0" y="553" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.2" font-weight="bold" fill="#7c2d12" text-anchor="middle">R3b (10kΩ)</text>
+<line x1="864" y1="536" x2="900" y2="536" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="882" cy="536" r="3.5" fill="#1a4d2e"/>
+<line x1="882" y1="536" x2="882" y2="508" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="882" y1="508" x2="910" y2="508" stroke="#1a4d2e" stroke-width="1.8" stroke-linecap="round"/>
+<polygon points="910,508 918,498 956,498 956,518 918,518" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="921" y="512" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#1d4ed8" text-anchor="start">DAI</text>
+<polyline points="900.0,536.0 908.0,536.0 911.7,530.0 919.0,542.0 926.3,530.0 933.7,542.0 941.0,530.0 948.3,542.0 952.0,536.0 960.0,536.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="930.0" y="553" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.2" font-weight="bold" fill="#7c2d12" text-anchor="middle">R4b (3kΩ)</text>
+<line x1="960" y1="536" x2="978" y2="536" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="978" y1="536" x2="978" y2="545" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="967" y1="545" x2="989" y2="545" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="971" y1="550" x2="985" y2="550" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="975" y1="555" x2="981" y2="555" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="476" y="571" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.4" font-weight="normal" fill="#475569" text-anchor="start">Active Q3/Q4: V_th≈2.1V, inverting (inverted: false)  |  Passive fallback: non-inverting (inverted: true)</text>
+<rect x="450" y="604" width="580" height="154" rx="6" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+<text x="464" y="625" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#0f172a" text-anchor="start">6. DATA Open-Collector Output (D5 = DAO → Pulls Bus DAT Low)</text>
+<polygon points="536,682 528,672 484,672 484,692 528,692" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="525" y="686" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#047857" text-anchor="end">DAO</text>
+<line x1="536" y1="682" x2="562" y2="682" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polyline points="562.0,682.0 570.0,682.0 575.2,676.0 585.5,688.0 595.8,676.0 606.2,688.0 616.5,676.0 626.8,688.0 632.0,682.0 640.0,682.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="601.0" y="671" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R5</text>
+<text x="601.0" y="700" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">1kΩ</text>
+<line x1="640" y1="682" x2="705" y2="682" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="730" cy="682" r="19" fill="#fffbeb" stroke="#1e3a8a" stroke-width="1.9"/>
+<line x1="705" y1="682" x2="724" y2="682" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="724" y1="670" x2="724" y2="694" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="724" y1="677" x2="743" y2="667" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="743" y1="667" x2="743" y2="658" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="724" y1="687" x2="743" y2="697" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="743" y1="697" x2="743" y2="706" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="742,696 733,695 737,689" fill="#1e3a8a"/>
+<text x="709" y="674" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="end">B</text>
+<text x="749" y="667" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">C</text>
+<text x="749" y="703" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">E</text>
+<text x="755" y="680" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#1e3a8a" text-anchor="start">Q1</text>
+<text x="755" y="694" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="start">BC182 / 2N2222</text>
+<line x1="743" y1="706" x2="743" y2="714" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="743" y1="714" x2="743" y2="724" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="732" y1="724" x2="754" y2="724" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="736" y1="729" x2="750" y2="729" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="740" y1="734" x2="746" y2="734" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="743" y="746" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<line x1="743" y1="658" x2="743" y2="648" stroke="#15803d" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="743" y1="648" x2="868" y2="648" stroke="#15803d" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="868,648 876,638 920,638 920,658 876,658" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="879" y="652" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#166534" text-anchor="start">DAT</text>
+<text x="850" y="696" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#047857" text-anchor="start">D5 HIGH → DAT pulled to 0V</text>
+<text x="850" y="713" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="normal" fill="#475569" text-anchor="start">D5 LOW  → Hi-Z (released)</text>
+<rect x="450" y="772" width="282" height="152" rx="6" fill="#ffffff" stroke="#e11d48" stroke-width="1.4"/>
+<text x="462" y="793" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">7a. Siren Input (Optional)</text>
+<polygon points="512,858 504,848 464,848 464,868 504,868" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="501" y="862" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#be123c" text-anchor="end">SRN</text>
+<line x1="512" y1="858" x2="526" y2="858" stroke="#1a4d2e" stroke-width="1.9" stroke-linecap="round"/>
+<polyline points="526.0,858.0 534.0,858.0 538.0,852.0 546.0,864.0 554.0,852.0 562.0,864.0 570.0,852.0 578.0,864.0 582.0,858.0 590.0,858.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="558.0" y="847" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R7</text>
+<text x="558.0" y="876" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">68kΩ</text>
+<line x1="590" y1="858" x2="622" y2="858" stroke="#1a4d2e" stroke-width="1.9" stroke-linecap="round"/>
+<circle cx="606" cy="858" r="3.5" fill="#1a4d2e"/>
+<line x1="606" y1="858" x2="606" y2="822" stroke="#1a4d2e" stroke-width="1.9" stroke-linecap="round"/>
+<line x1="606" y1="822" x2="636" y2="822" stroke="#1a4d2e" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="636,822 644,812 682,812 682,832 644,832" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="647" y="826" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#be123c" text-anchor="start">SNI</text>
+<polyline points="622.0,858.0 630.0,858.0 634.0,852.0 642.0,864.0 650.0,852.0 658.0,864.0 666.0,852.0 674.0,864.0 678.0,858.0 686.0,858.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="654.0" y="847" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R8</text>
+<text x="654.0" y="876" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">20kΩ</text>
+<line x1="686" y1="858" x2="706" y2="858" stroke="#111827" stroke-width="1.9" stroke-linecap="round"/>
+<line x1="706" y1="858" x2="706" y2="870" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="695" y1="870" x2="717" y2="870" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="699" y1="875" x2="713" y2="875" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="703" y1="880" x2="709" y2="880" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="706" y="892" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<rect x="748" y="772" width="282" height="152" rx="6" fill="#ffffff" stroke="#e11d48" stroke-width="1.4"/>
+<text x="760" y="793" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">7b. Siren Output (Optional)</text>
+<polygon points="812,858 804,848 764,848 764,868 804,868" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="801" y="862" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#be123c" text-anchor="end">SNO</text>
+<line x1="812" y1="858" x2="826" y2="858" stroke="#1a4d2e" stroke-width="1.9" stroke-linecap="round"/>
+<polyline points="826.0,858.0 834.0,858.0 837.7,852.0 845.0,864.0 852.3,852.0 859.7,864.0 867.0,852.0 874.3,864.0 878.0,858.0 886.0,858.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="856.0" y="847" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="middle">R6</text>
+<text x="856.0" y="876" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="middle">1kΩ</text>
+<line x1="886" y1="858" x2="917" y2="858" stroke="#1a4d2e" stroke-width="1.9" stroke-linecap="round"/>
+<circle cx="942" cy="858" r="19" fill="#fffbeb" stroke="#1e3a8a" stroke-width="1.9"/>
+<line x1="917" y1="858" x2="936" y2="858" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="936" y1="846" x2="936" y2="870" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round"/>
+<line x1="936" y1="853" x2="955" y2="843" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="955" y1="843" x2="955" y2="834" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="936" y1="863" x2="955" y2="873" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="955" y1="873" x2="955" y2="882" stroke="#1e3a8a" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="954,872 945,871 949,865" fill="#1e3a8a"/>
+<text x="921" y="850" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="end">B</text>
+<text x="961" y="843" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">C</text>
+<text x="961" y="879" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="start">E</text>
+<text x="967" y="856" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#1e3a8a" text-anchor="start">Q2</text>
+<text x="967" y="870" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="start">BC182</text>
+<line x1="955" y1="882" x2="955" y2="890" stroke="#111827" stroke-width="1.9" stroke-linecap="round"/>
+<line x1="955" y1="890" x2="955" y2="898" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="944" y1="898" x2="966" y2="898" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="948" y1="903" x2="962" y2="903" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="952" y1="908" x2="958" y2="908" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="955" y="920" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<line x1="955" y1="834" x2="955" y2="816" stroke="#e11d48" stroke-width="1.9" stroke-linecap="round"/>
+<line x1="955" y1="816" x2="974" y2="816" stroke="#e11d48" stroke-width="1.9" stroke-linecap="round"/>
+<polygon points="974,816 982,806 1020,806 1020,826 982,826" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="985" y="820" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#be123c" text-anchor="start">SRN</text>
+<rect x="450" y="938" width="580" height="188" rx="6" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+<text x="464" y="960" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#0f172a" text-anchor="start">8. Board Revision Configuration &amp; Build Notes</text>
+<rect x="464" y="971" width="198" height="19" rx="3" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.0"/>
+<text x="470" y="984" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="bold" fill="#0369a1" text-anchor="start">board_revision: rev1</text>
+<text x="670" y="984" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#334155" text-anchor="start">Rev 1.0 board — passive 10k/3k dividers, no expander (default).</text>
+<rect x="464" y="995" width="198" height="19" rx="3" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.0"/>
+<text x="470" y="1008" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="bold" fill="#0369a1" text-anchor="start">board_revision: rev2</text>
+<text x="670" y="1008" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#334155" text-anchor="start">Rev 2.0 board — active NPN Q3/Q4 (inverted: false) + optional PCF8574.</text>
+<rect x="464" y="1019" width="198" height="19" rx="3" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.0"/>
+<text x="470" y="1032" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="bold" fill="#0369a1" text-anchor="start">board_revision: rev2_passive</text>
+<text x="670" y="1032" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#334155" text-anchor="start">Rev 2.0 board — passive 10k/3k fallback (inverted: true) + optional PCF8574.</text>
+<text x="464" y="1068" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#334155" text-anchor="start">• Transistors Q1–Q4: BC182, BC547, 2N2222, or PN2222A (verify E-B-C pinout on package!).</text>
+<text x="464" y="1086" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#334155" text-anchor="start">• Optional U3 Expander: PCF8574 (0x20) or PCF8574A (0x38) — auto-detected at boot.</text>
+<text x="464" y="1104" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="normal" fill="#334155" text-anchor="start">• All 8 expander inputs (IN1–IN8) are safe for open-collector GND or 0V/12V panel outputs.</text>
+<rect x="1046" y="94" width="600" height="1032" rx="8" fill="#fdfcff" stroke="#7c3aed" stroke-width="2.0" stroke-dasharray="8,5"/>
+<rect x="1062" y="106" width="568" height="42" rx="4" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.2"/>
+<text x="1074" y="124" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#5b21b6" text-anchor="start">9. OPTIONAL: 8-Channel I2C Input Expander (PCF8574 / PCF8574A)</text>
+<text x="1074" y="141" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.2" font-weight="normal" fill="#6d28d9" text-anchor="start">Auto-detected at boot — omit entire dashed block if panel outputs are not used!</text>
+<text x="1064" y="168" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.4" font-weight="bold" fill="#4c1d95" text-anchor="start">I2C Bus Pull-Ups (keep D3/GPIO0 HIGH at boot)</text>
+<polygon points="1124,248 1116,238 1078,238 1078,258 1116,258" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="1113" y="252" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#6d28d9" text-anchor="end">SDA</text>
+<line x1="1124" y1="248" x2="1170" y2="248" stroke="#7c3aed" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1148" cy="248" r="3.5" fill="#7c3aed"/>
+<polyline points="1148.0,200.0 1148.0,207.0 1142.0,209.8 1154.0,215.5 1142.0,221.2 1154.0,226.8 1142.0,232.5 1154.0,238.2 1148.0,241.0 1148.0,248.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1159" y="223.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="start">R19</text>
+<text x="1159" y="235.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="start">4.7kΩ</text>
+<line x1="1148" y1="200" x2="1148" y2="190" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1138" y1="190" x2="1158" y2="190" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1148" y="185" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#dc2626" text-anchor="middle">+3V3</text>
+<polygon points="1284,248 1276,238 1238,238 1238,258 1276,258" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="1273" y="252" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#6d28d9" text-anchor="end">SCL</text>
+<line x1="1284" y1="248" x2="1330" y2="248" stroke="#7c3aed" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1308" cy="248" r="3.5" fill="#7c3aed"/>
+<polyline points="1308.0,200.0 1308.0,207.0 1302.0,209.8 1314.0,215.5 1302.0,221.2 1314.0,226.8 1302.0,232.5 1314.0,238.2 1308.0,241.0 1308.0,248.0" fill="none" stroke="#7c2d12" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1319" y="223.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#7c2d12" text-anchor="start">R20</text>
+<text x="1319" y="235.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="normal" fill="#374151" text-anchor="start">4.7kΩ</text>
+<line x1="1308" y1="200" x2="1308" y2="190" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1298" y1="190" x2="1318" y2="190" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1308" y="185" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#dc2626" text-anchor="middle">+3V3</text>
+<text x="1432" y="168" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.4" font-weight="bold" fill="#4c1d95" text-anchor="start">U3 Power Decoupling</text>
+<line x1="1468" y1="200" x2="1468" y2="190" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1458" y1="190" x2="1478" y2="190" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468" y="185" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#dc2626" text-anchor="middle">+3V3</text>
+<line x1="1468" y1="200" x2="1468" y2="217.0" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1460" y1="217.0" x2="1476" y2="217.0" stroke="#0369a1" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1460" y1="223.0" x2="1476" y2="223.0" stroke="#0369a1" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="1468" y1="223.0" x2="1468" y2="240" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<text x="1479" y="219.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#0369a1" text-anchor="start">C9</text>
+<text x="1479" y="230.0" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.5" font-weight="normal" fill="#374151" text-anchor="start">100nF</text>
+<line x1="1468" y1="240" x2="1468" y2="248" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1457" y1="248" x2="1479" y2="248" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="1461" y1="253" x2="1475" y2="253" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1465" y1="258" x2="1471" y2="258" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="1468" y="270" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<rect x="1134" y="304" width="138" height="690" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.0"/>
+<text x="1203.0" y="326" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1e3a8a" text-anchor="middle">U3</text>
+<text x="1203.0" y="342" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.8" font-weight="bold" fill="#1e40af" text-anchor="middle">PCF8574 /</text>
+<text x="1203.0" y="356" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.8" font-weight="bold" fill="#1e40af" text-anchor="middle">PCF8574A</text>
+<text x="1203.0" y="372" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.2" font-weight="normal" fill="#475569" text-anchor="middle">Addr: 0x20 / 0x38</text>
+<text x="1203.0" y="386" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#64748b" text-anchor="middle">DIP-16 / SO-16</text>
+<text x="1142" y="416" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">16 VDD</text>
+<circle cx="1134" cy="412" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1098" y1="412" x2="1131" y2="412" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1098" y1="412" x2="1098" y2="398" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1088" y1="398" x2="1108" y2="398" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1098" y="393" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#dc2626" text-anchor="middle">+3V3</text>
+<text x="1142" y="474" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">15 SDA</text>
+<circle cx="1134" cy="470" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1112" y1="470" x2="1131" y2="470" stroke="#7c3aed" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1112,470 1104,460 1066,460 1066,480 1104,480" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="1101" y="474" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#6d28d9" text-anchor="end">SDA</text>
+<text x="1142" y="526" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">14 SCL</text>
+<circle cx="1134" cy="522" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1112" y1="522" x2="1131" y2="522" stroke="#7c3aed" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1112,522 1104,512 1066,512 1066,532 1104,532" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="1101" y="526" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#6d28d9" text-anchor="end">SCL</text>
+<text x="1142" y="578" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">13 INT</text>
+<circle cx="1134" cy="574" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1116" y1="574" x2="1131" y2="574" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="1110" y1="570" x2="1118" y2="578" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="1110" y1="578" x2="1118" y2="570" stroke="#16a34a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="1142" y="658" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">1 A0</text>
+<circle cx="1134" cy="654" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1102" y1="654" x2="1131" y2="654" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1102" cy="654" r="3.0" fill="#111827"/>
+<text x="1142" y="702" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">2 A1</text>
+<circle cx="1134" cy="698" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1102" y1="698" x2="1131" y2="698" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1102" cy="698" r="3.0" fill="#111827"/>
+<text x="1142" y="746" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">3 A2</text>
+<circle cx="1134" cy="742" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1102" y1="742" x2="1131" y2="742" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1102" cy="742" r="3.0" fill="#111827"/>
+<text x="1142" y="790" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="start">8 VSS</text>
+<circle cx="1134" cy="786" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1102" y1="786" x2="1131" y2="786" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1102" cy="786" r="3.0" fill="#111827"/>
+<line x1="1102" y1="654" x2="1102" y2="814" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1102" y1="814" x2="1102" y2="824" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1091" y1="824" x2="1113" y2="824" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="1095" y1="829" x2="1109" y2="829" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1099" y1="834" x2="1105" y2="834" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="1102" y="846" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<text x="1102" y="862" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.2" font-weight="normal" fill="#475569" text-anchor="middle">A0-A2=0</text>
+<rect x="1528" y="304" width="102" height="706" rx="5" fill="#f8fafc" stroke="#334155" stroke-width="2.0"/>
+<text x="1579.0" y="296" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#334155" text-anchor="middle">H2: 9-Pin Inputs</text>
+<line x1="1314" y1="294" x2="1314" y2="870" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>
+<line x1="1314" y1="294" x2="1314" y2="284" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1304" y1="284" x2="1324" y2="284" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1314" y="279" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#dc2626" text-anchor="middle">+3V3</text>
+<text x="1328" y="300" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#7c2d12" text-anchor="start">8×10kΩ pull-ups</text>
+<line x1="1388" y1="374" x2="1388" y2="964" stroke="#111827" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="1388" y1="964" x2="1388" y2="972" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1377" y1="972" x2="1399" y2="972" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="1381" y1="977" x2="1395" y2="977" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1385" y1="982" x2="1391" y2="982" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="1388" y="994" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<text x="1264" y="352" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P0 4</text>
+<circle cx="1272" cy="348" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="348" x2="1430" y2="348" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="324" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,324.0 1320.0,324.0 1324.8,319.5 1334.2,328.5 1343.8,319.5 1353.2,328.5 1358.0,324.0 1364.0,324.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="317" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R9 10k</text>
+<line x1="1364" y1="324" x2="1364" y2="348" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="348" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="348" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="348" x2="1412" y2="359" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="359" x2="1418" y2="359" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="364" x2="1418" y2="364" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="364" x2="1412" y2="374" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="374" x2="1388" y2="374" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="374" r="2.8" fill="#111827"/>
+<text x="1420" y="366" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C1</text>
+<text x="1420" y="375" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="348" x2="1460.0" y2="348" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="348" x2="1506" y2="348" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,340 1460.0,356 1475.0,348" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="339" x2="1476.0" y2="357" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="336" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D1</text>
+<text x="1468.0" y="366" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="348" x2="1528" y2="348" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="348" r="4.0" fill="#1e293b"/>
+<text x="1550" y="352" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">1: IN1 / OUT1</text>
+<text x="1264" y="430" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P1 5</text>
+<circle cx="1272" cy="426" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="426" x2="1430" y2="426" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="402" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,402.0 1320.0,402.0 1324.8,397.5 1334.2,406.5 1343.8,397.5 1353.2,406.5 1358.0,402.0 1364.0,402.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="395" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R10 10k</text>
+<line x1="1364" y1="402" x2="1364" y2="426" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="426" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="426" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="426" x2="1412" y2="437" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="437" x2="1418" y2="437" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="442" x2="1418" y2="442" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="442" x2="1412" y2="452" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="452" x2="1388" y2="452" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="452" r="2.8" fill="#111827"/>
+<text x="1420" y="444" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C2</text>
+<text x="1420" y="453" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="426" x2="1460.0" y2="426" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="426" x2="1506" y2="426" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,418 1460.0,434 1475.0,426" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="417" x2="1476.0" y2="435" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="414" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D2</text>
+<text x="1468.0" y="444" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="426" x2="1528" y2="426" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="426" r="4.0" fill="#1e293b"/>
+<text x="1550" y="430" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">2: IN2 / OUT2</text>
+<text x="1264" y="508" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P2 6</text>
+<circle cx="1272" cy="504" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="504" x2="1430" y2="504" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="480" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,480.0 1320.0,480.0 1324.8,475.5 1334.2,484.5 1343.8,475.5 1353.2,484.5 1358.0,480.0 1364.0,480.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="473" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R11 10k</text>
+<line x1="1364" y1="480" x2="1364" y2="504" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="504" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="504" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="504" x2="1412" y2="515" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="515" x2="1418" y2="515" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="520" x2="1418" y2="520" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="520" x2="1412" y2="530" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="530" x2="1388" y2="530" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="530" r="2.8" fill="#111827"/>
+<text x="1420" y="522" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C3</text>
+<text x="1420" y="531" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="504" x2="1460.0" y2="504" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="504" x2="1506" y2="504" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,496 1460.0,512 1475.0,504" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="495" x2="1476.0" y2="513" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="492" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D3</text>
+<text x="1468.0" y="522" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="504" x2="1528" y2="504" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="504" r="4.0" fill="#1e293b"/>
+<text x="1550" y="508" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">3: IN3 / OUT3</text>
+<text x="1264" y="586" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P3 7</text>
+<circle cx="1272" cy="582" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="582" x2="1430" y2="582" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="558" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,558.0 1320.0,558.0 1324.8,553.5 1334.2,562.5 1343.8,553.5 1353.2,562.5 1358.0,558.0 1364.0,558.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="551" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R12 10k</text>
+<line x1="1364" y1="558" x2="1364" y2="582" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="582" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="582" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="582" x2="1412" y2="593" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="593" x2="1418" y2="593" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="598" x2="1418" y2="598" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="598" x2="1412" y2="608" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="608" x2="1388" y2="608" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="608" r="2.8" fill="#111827"/>
+<text x="1420" y="600" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C4</text>
+<text x="1420" y="609" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="582" x2="1460.0" y2="582" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="582" x2="1506" y2="582" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,574 1460.0,590 1475.0,582" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="573" x2="1476.0" y2="591" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="570" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D4</text>
+<text x="1468.0" y="600" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="582" x2="1528" y2="582" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="582" r="4.0" fill="#1e293b"/>
+<text x="1550" y="586" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">4: IN4 / OUT4</text>
+<text x="1264" y="664" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P4 9</text>
+<circle cx="1272" cy="660" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="660" x2="1430" y2="660" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="636" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,636.0 1320.0,636.0 1324.8,631.5 1334.2,640.5 1343.8,631.5 1353.2,640.5 1358.0,636.0 1364.0,636.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="629" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R13 10k</text>
+<line x1="1364" y1="636" x2="1364" y2="660" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="660" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="660" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="660" x2="1412" y2="671" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="671" x2="1418" y2="671" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="676" x2="1418" y2="676" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="676" x2="1412" y2="686" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="686" x2="1388" y2="686" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="686" r="2.8" fill="#111827"/>
+<text x="1420" y="678" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C5</text>
+<text x="1420" y="687" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="660" x2="1460.0" y2="660" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="660" x2="1506" y2="660" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,652 1460.0,668 1475.0,660" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="651" x2="1476.0" y2="669" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="648" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D5</text>
+<text x="1468.0" y="678" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="660" x2="1528" y2="660" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="660" r="4.0" fill="#1e293b"/>
+<text x="1550" y="664" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">5: IN5 / AUX5</text>
+<text x="1264" y="742" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P5 10</text>
+<circle cx="1272" cy="738" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="738" x2="1430" y2="738" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="714" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,714.0 1320.0,714.0 1324.8,709.5 1334.2,718.5 1343.8,709.5 1353.2,718.5 1358.0,714.0 1364.0,714.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="707" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R14 10k</text>
+<line x1="1364" y1="714" x2="1364" y2="738" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="738" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="738" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="738" x2="1412" y2="749" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="749" x2="1418" y2="749" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="754" x2="1418" y2="754" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="754" x2="1412" y2="764" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="764" x2="1388" y2="764" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="764" r="2.8" fill="#111827"/>
+<text x="1420" y="756" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C6</text>
+<text x="1420" y="765" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="738" x2="1460.0" y2="738" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="738" x2="1506" y2="738" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,730 1460.0,746 1475.0,738" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="729" x2="1476.0" y2="747" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="726" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D6</text>
+<text x="1468.0" y="756" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="738" x2="1528" y2="738" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="738" r="4.0" fill="#1e293b"/>
+<text x="1550" y="742" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">6: IN6 / AUX6</text>
+<text x="1264" y="820" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P6 11</text>
+<circle cx="1272" cy="816" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="816" x2="1430" y2="816" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="792" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,792.0 1320.0,792.0 1324.8,787.5 1334.2,796.5 1343.8,787.5 1353.2,796.5 1358.0,792.0 1364.0,792.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="785" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R15 10k</text>
+<line x1="1364" y1="792" x2="1364" y2="816" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="816" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="816" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="816" x2="1412" y2="827" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="827" x2="1418" y2="827" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="832" x2="1418" y2="832" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="832" x2="1412" y2="842" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="842" x2="1388" y2="842" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="842" r="2.8" fill="#111827"/>
+<text x="1420" y="834" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C7</text>
+<text x="1420" y="843" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="816" x2="1460.0" y2="816" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="816" x2="1506" y2="816" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,808 1460.0,824 1475.0,816" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="807" x2="1476.0" y2="825" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="804" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D7</text>
+<text x="1468.0" y="834" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="816" x2="1528" y2="816" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="816" r="4.0" fill="#1e293b"/>
+<text x="1550" y="820" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">7: IN7 / AUX7</text>
+<text x="1264" y="898" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e293b" text-anchor="end">P7 12</text>
+<circle cx="1272" cy="894" r="3.0" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+<line x1="1275" y1="894" x2="1430" y2="894" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1314" cy="870" r="2.8" fill="#dc2626"/>
+<polyline points="1314.0,870.0 1320.0,870.0 1324.8,865.5 1334.2,874.5 1343.8,865.5 1353.2,874.5 1358.0,870.0 1364.0,870.0" fill="none" stroke="#7c2d12" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1339.0" y="863" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.3" font-weight="bold" fill="#7c2d12" text-anchor="middle">R16 10k</text>
+<line x1="1364" y1="870" x2="1364" y2="894" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1364" cy="894" r="3.0" fill="#1a4d2e"/>
+<circle cx="1412" cy="894" r="3.0" fill="#1a4d2e"/>
+<line x1="1412" y1="894" x2="1412" y2="905" stroke="#1a4d2e" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1406" y1="905" x2="1418" y2="905" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1406" y1="910" x2="1418" y2="910" stroke="#0369a1" stroke-width="2.1" stroke-linecap="round"/>
+<line x1="1412" y1="910" x2="1412" y2="920" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<line x1="1412" y1="920" x2="1388" y2="920" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="1388" cy="920" r="2.8" fill="#111827"/>
+<text x="1420" y="912" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.2" font-weight="bold" fill="#0369a1" text-anchor="start">C8</text>
+<text x="1420" y="921" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="7.8" font-weight="normal" fill="#475569" text-anchor="start">100n</text>
+<line x1="1430" y1="894" x2="1460.0" y2="894" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1476.0" y1="894" x2="1506" y2="894" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<polygon points="1460.0,886 1460.0,902 1475.0,894" fill="#dbeafe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="1476.0" y1="885" x2="1476.0" y2="903" stroke="#1e40af" stroke-width="2.6" stroke-linecap="round"/>
+<text x="1468.0" y="882" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="bold" fill="#1e40af" text-anchor="middle">D8</text>
+<text x="1468.0" y="912" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="8.8" font-weight="normal" fill="#374151" text-anchor="middle">1N4148</text>
+<line x1="1506" y1="894" x2="1528" y2="894" stroke="#1a4d2e" stroke-width="2.0" stroke-linecap="round"/>
+<circle cx="1540" cy="894" r="4.0" fill="#1e293b"/>
+<text x="1550" y="898" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.6" font-weight="bold" fill="#1e293b" text-anchor="start">8: IN8 / AUX8</text>
+<circle cx="1540" cy="978" r="4.0" fill="#1e293b"/>
+<text x="1550" y="982" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.8" font-weight="bold" fill="#1e293b" text-anchor="start">9: GND</text>
+<line x1="1492" y1="978" x2="1528" y2="978" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1492" y1="978" x2="1492" y2="986" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1481" y1="986" x2="1503" y2="986" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="1485" y1="991" x2="1499" y2="991" stroke="#111827" stroke-width="2.0" stroke-linecap="round"/>
+<line x1="1489" y1="996" x2="1495" y2="996" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+<text x="1492" y="1008" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.5" font-weight="bold" fill="#374151" text-anchor="middle">GND</text>
+<rect x="1062" y="1024" width="568" height="88" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="1074" y="1043" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="10.2" font-weight="bold" fill="#1e3a8a" text-anchor="start">Diode Input Protection (All 8 Channels P0–P7):</text>
+<text x="1074" y="1060" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.4" font-weight="normal" fill="#334155" text-anchor="start">• Cathode faces external terminal H2: blocks +12V/+13.8V (75V rev. rating); safe for open-collector or 0/12V.</text>
+<text x="1074" y="1076" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.4" font-weight="normal" fill="#334155" text-anchor="start">• External LOW (~0.15V) → V_F(1N4148) ≈ 0.55V → V_Px ≈ 0.70V &lt; 0.99V V_IL (BAT85 Schottky optional drop-in).</text>
+<text x="1074" y="1092" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.4" font-weight="normal" fill="#334155" text-anchor="start">• 8-zone panels: IN1–IN2 = OUT1–OUT2, IN3–IN8 = spare AUX  |  16-zone: IN1–IN4 = OUT1–OUT4, IN5–IN8 = AUX.</text>
+<text x="1074" y="1106" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif" font-size="9.4" font-weight="bold" fill="#5b21b6" text-anchor="start">• Boot safe: PCF8574 releases SDA/SCL at power-up regardless of IN1–IN8 being LOW during ESP8266 reset.</text>
+</svg>

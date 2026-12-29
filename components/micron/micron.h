@@ -8,6 +8,9 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
+#ifdef USE_MICRON_I2C
+#include "esphome/components/i2c/i2c_bus.h"
+#endif
 #include <queue>
 
 namespace esphome
@@ -15,6 +18,18 @@ namespace esphome
   namespace micron
   {
     static const char *const MICRON_COMPONENT_VERSION = "0.5.0";
+
+    // Interface board hardware revision constants
+    static const uint8_t MICRON_BOARD_REV1_PASSIVE = 1; // Rev 1.0: passive 10k/3k dividers, no expander
+    static const uint8_t MICRON_BOARD_REV2_ACTIVE  = 2; // Rev 2.0: active NPN Q3/Q4, optional PCF8574
+    static const uint8_t MICRON_BOARD_REV2_PASSIVE = 3; // Rev 2.0: passive 10k/3k fallback, optional PCF8574
+
+    // Optional 8-channel PCF8574 / PCF8574A I2C input expander constants
+    static const uint8_t  MICRON_EXPANDER_INPUT_COUNT      = 8;
+    static const uint8_t  MICRON_PCF8574_DEFAULT_ADDR      = 0x20;
+    static const uint8_t  MICRON_PCF8574A_ALT_ADDR         = 0x38;
+    static const uint32_t MICRON_EXPANDER_POLL_MS          = 100;
+    static const uint8_t  MICRON_EXPANDER_MAX_ERROR_STREAK = 5;
 
     // Micron board type constants
     static const uint8_t MICRON_TYPE_UNKNOWN = 0;
@@ -302,6 +317,33 @@ namespace esphome
       void set_night_binary_sensor(binary_sensor::BinarySensor *night_binary_sensor) { night_binary_sensor_ = night_binary_sensor; }
       void set_test2_binary_sensor(binary_sensor::BinarySensor *test2_binary_sensor) { test2_binary_sensor_ = test2_binary_sensor; }
 
+      void set_board_revision(uint8_t rev) { board_revision_ = rev; }
+      uint8_t get_board_revision() const { return board_revision_; }
+
+#ifdef USE_MICRON_I2C
+      void set_i2c_bus(i2c::I2CBus *bus) { i2c_bus_ = bus; }
+#endif
+      void set_expander_address(uint8_t addr, bool allow_alt_38 = false) {
+        expander_address_ = addr;
+        expander_allow_alt_addr_ = allow_alt_38;
+      }
+      void set_expander_inverted(bool inverted) { expander_inverted_ = inverted; }
+      void set_expander_connected_binary_sensor(binary_sensor::BinarySensor *sens) {
+        expander_connected_binary_sensor_ = sens;
+      }
+      void set_output_binary_sensor(uint8_t index, binary_sensor::BinarySensor *sens) {
+        if (index < MICRON_EXPANDER_INPUT_COUNT) {
+          output_binary_sensors_[index] = sens;
+          if (sens != nullptr) {
+            expander_configured_mask_ = static_cast<uint8_t>(expander_configured_mask_ | (1U << index));
+          }
+        }
+      }
+      bool is_expander_present() const { return expander_present_; }
+      uint8_t get_expander_address() const { return expander_address_; }
+      uint8_t get_expander_configured_mask() const { return expander_configured_mask_; }
+      uint8_t get_expander_state_mask() const { return expander_state_mask_; }
+
       void set_default_partition_mask(uint8_t mask);
       void set_preference_hash(uint32_t hash) { preference_hash_ = hash; }
       void set_partition_switch(uint8_t index, switch_::Switch *sw) {
@@ -335,9 +377,16 @@ namespace esphome
     protected:
       void apply_partition_mask_(uint8_t mask, bool save_to_flash);
       void setup_web_ui_();
+      void probe_expander_();
+      void poll_expander_(uint32_t now_ms);
+      void publish_expander_outputs_(uint8_t new_state, bool force);
 
       MicronStore store_;
       MicronWebHandler *web_handler_{nullptr};
+      uint8_t board_revision_ = MICRON_BOARD_REV1_PASSIVE;
+#ifdef USE_MICRON_I2C
+      i2c::I2CBus *i2c_bus_{nullptr};
+#endif
       InternalGPIOPin *pin_clock_{nullptr};
       InternalGPIOPin *pin_data_{nullptr};
       InternalGPIOPin *pin_data_out_{nullptr};
@@ -345,6 +394,8 @@ namespace esphome
       InternalGPIOPin *pin_siren_out_{nullptr};
 
       binary_sensor::BinarySensor *connected_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *expander_connected_binary_sensor_{nullptr};
+      binary_sensor::BinarySensor *output_binary_sensors_[MICRON_EXPANDER_INPUT_COUNT]{};
 
       binary_sensor::BinarySensor *m_binary_sensor_{nullptr};
       binary_sensor::BinarySensor *battery_binary_sensor_{nullptr};
@@ -416,6 +467,15 @@ namespace esphome
       uint8_t prev_armed_mask_ = 0;
       uint32_t armed_since_ms_ = 0;
       uint8_t interim_state_ = MICRON_INTERIM_NONE;
+      uint8_t expander_address_ = MICRON_PCF8574_DEFAULT_ADDR;
+      bool expander_allow_alt_addr_ = false;
+      bool expander_inverted_ = true;
+      bool expander_present_ = false;
+      uint8_t expander_configured_mask_ = 0;
+      uint8_t expander_state_mask_ = 0;
+      bool has_published_expander_ = false;
+      uint32_t last_expander_poll_ms_ = 0;
+      uint8_t expander_error_streak_ = 0;
       std::queue<uint8_t> command_queue_;
     };
 

@@ -244,6 +244,10 @@ class MicronAlarmControlPanel(AlarmControlPanelEntity):
             friendly = state_obj.attributes.get("friendly_name")
             if friendly:
                 self._model.set_zone_name(int(slot[4:]), str(friendly))
+        elif slot.startswith("output") and slot[6:].isdigit():
+            friendly = state_obj.attributes.get("friendly_name")
+            if friendly:
+                self._model.set_output_name(int(slot[6:]), str(friendly))
 
         if slot in _TEXT_SLOTS:
             self._model.update_text(slot, str(state_obj.state))

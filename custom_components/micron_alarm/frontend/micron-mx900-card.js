@@ -213,6 +213,9 @@ class MicronMX900Card extends HTMLElement {
         siren: Boolean(a.siren),
         lock: a.lock || (st.state === "disarmed" ? "open" : st.state === "triggered" ? "alarm" : "closed"),
         beepActive: Boolean(a.beep_active),
+        expanderConnected: a.expander_connected === undefined ? null : a.expander_connected,
+        outputs: a.outputs && typeof a.outputs === "object" ? a.outputs : {},
+        outputNames: a.output_names && typeof a.output_names === "object" ? a.output_names : {},
         keypadHistory: a.keypad_history || "",
         rawStatus: a.raw_status || "",
         entityMap: a.entity_map || {},
@@ -246,6 +249,21 @@ class MicronMX900Card extends HTMLElement {
       const eid = map[`zone${i}`];
       if (eid && hass?.states?.[eid]?.attributes?.friendly_name) {
         zoneNames[String(i)] = hass.states[eid].attributes.friendly_name;
+      }
+    }
+
+    const expanderConnected = map.expander_connected ? readBin("expander_connected") === "on" : null;
+    const outputs = {};
+    const outputNames = {};
+    if (expanderConnected !== false) {
+      for (let i = 1; i <= 8; i += 1) {
+        const eid = map[`output${i}`];
+        if (eid) {
+          outputs[String(i)] = readBin(`output${i}`) === "on";
+          if (hass?.states?.[eid]?.attributes?.friendly_name) {
+            outputNames[String(i)] = hass.states[eid].attributes.friendly_name;
+          }
+        }
       }
     }
 
@@ -290,6 +308,9 @@ class MicronMX900Card extends HTMLElement {
         readBin("beepB") === "on" ||
         readBin("beepC") === "on" ||
         readBin("beepD") === "on",
+      expanderConnected,
+      outputs,
+      outputNames,
       keypadHistory: readTxt("keypad"),
       rawStatus: readTxt("status"),
       entityMap: map,
@@ -691,6 +712,30 @@ class MicronMX900Card extends HTMLElement {
           text-overflow: ellipsis;
           white-space: nowrap;
         }
+        .mx-outputs {
+          display: none;
+          flex-wrap: wrap;
+          gap: 4px;
+        }
+        .mx-outputs.visible {
+          display: flex;
+        }
+        .mx-out-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 2px 7px;
+          border-radius: 6px;
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          background: rgba(127, 127, 127, 0.11);
+          color: var(--secondary-text-color, #666);
+        }
+        .mx-out-pill.on {
+          background: rgba(14, 165, 233, 0.18);
+          color: #0284c7;
+        }
         .mx-zone-hint {
           min-height: 15px;
           font-size: 11.5px;
@@ -940,6 +985,8 @@ class MicronMX900Card extends HTMLElement {
             <span>Keys</span>
             <span class="mx-history-keys" id="mxHistoryText">—</span>
           </div>
+
+          <div class="mx-outputs" id="mxOutputsRow"></div>
 
           <div class="mx-zone-hint" id="mxZoneHint"></div>
         </div>
@@ -1201,14 +1248,43 @@ class MicronMX900Card extends HTMLElement {
     const footer = root.getElementById("mxFooter");
     const statusRow = root.getElementById("mxStatusRow");
     const histRow = root.getElementById("mxHistoryRow");
+    const outRow = root.getElementById("mxOutputsRow");
     const showStatus = this._config.show_status_bar !== false;
     const showHistory = this._config.show_keypad_history !== false;
+    const outEntries =
+      model.expanderConnected === false
+        ? []
+        : Object.entries(model.outputs || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+    const hasOutputs = outEntries.length > 0;
 
     if (footer) {
-      footer.style.display = showStatus || showHistory || this._config.input_mode === "buffered" ? "flex" : "none";
+      footer.style.display =
+        showStatus || showHistory || hasOutputs || this._config.input_mode === "buffered"
+          ? "flex"
+          : "none";
     }
     if (statusRow) statusRow.style.display = showStatus ? "flex" : "none";
     if (histRow) histRow.style.display = showHistory ? "flex" : "none";
+
+    if (outRow) {
+      outRow.classList.toggle("visible", hasOutputs);
+      outRow.textContent = "";
+      if (hasOutputs) {
+        const pgmMax = model.zonesCount === 16 ? 4 : 2;
+        for (const [k, isOn] of outEntries) {
+          const idx = Number(k);
+          const pillEl = document.createElement("span");
+          pillEl.className = "mx-out-pill" + (isOn ? " on" : "");
+          const shortLbl = idx <= pgmMax ? `OUT${idx}` : `AUX${idx}`;
+          const friendly = model.outputNames?.[k];
+          pillEl.title = friendly
+            ? `${friendly}: ${isOn ? "Active" : "Idle"}`
+            : `${shortLbl}: ${isOn ? "Active" : "Idle"}`;
+          pillEl.textContent = shortLbl;
+          outRow.appendChild(pillEl);
+        }
+      }
+    }
 
     const pill = root.getElementById("mxStatePill");
     const stateLabel = root.getElementById("mxStateLabel");

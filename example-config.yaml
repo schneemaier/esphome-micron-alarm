@@ -59,22 +59,38 @@ external_components:
   - source:
       type: git
       url: https://github.com/schneemaier/esphome-micron-alarm
-      ref: master
+      ref: master   # Use ref: feature/pgm-outputs while testing Rev 2.0 / expander support
     refresh: 10s
+
+# Optional I2C bus for the Rev 2.0 PCF8574 / PCF8574A 8-channel diode-input expander
+# (D7 = GPIO13 SDA, D3 = GPIO0 SCL — note: do NOT assign D7 to uart: rx_pin).
+# Safe to leave enabled even if no PCF8574 is soldered: firmware auto-detects its absence at boot
+# and continues normally. Rev 1.0 users can also omit this entire i2c: block and i2c_id: below.
+i2c:
+  id: bus_i2c
+  sda: D7
+  scl: D3
+  scan: false
 
 micron:
   id: alarm1
-  clock_pin:
-    number: D1
-    inverted: true
-  data_in_pin:
-    number: D2
-    inverted: true
+  # Interface board hardware revision (automatically sets clock_pin / data_in_pin inversion):
+  #   rev1         - Rev 1.0 board: passive 10k/3k dividers, no port extender (default, inverted: true)
+  #   rev2         - Rev 2.0 board: active NPN Q3/Q4 inputs + optional PCF8574 (inverted: false)
+  #   rev2_passive - Rev 2.0 board: passive 10k/3k divider fallback + optional PCF8574 (inverted: true)
+  board_revision: rev2
+  clock_pin: D1
+  data_in_pin: D2
   data_out_pin: D5
   siren_in_pin:
     number: D6
     inverted: true
   siren_out_pin: D8
+  # Optional PCF8574 / PCF8574A expander (auto-checks 0x20, then falls back to 0x38 for PCF8574A).
+  # If not installed, polling disables cleanly with no errors or false-ON readings.
+  i2c_id: bus_i2c
+  expander_address: 0x20
+  expander_inverted: true
   update_interval: 60s
   # 16-zone Z16040C virtual DIP 1-4 partition mask (transmitted on bus cycles C8..C11).
   # Default when omitted is [A, B, C, D] (0x0F). Ignored on 8-zone panels.
@@ -105,6 +121,8 @@ micron:
       sorting_weight: 4
   connected:
     name: "Alarm Connected"
+  expander_connected:
+    name: "Alarm Expander Connected"
   zoneA:
     name: "Alarm Partition A Armed"
   zoneB:
@@ -166,6 +184,25 @@ micron:
   #   name: "Alarm Presence Zone 15"
   # zone16:
   #   name: "Alarm Presence Zone 16"
+  # Optional 8-channel PCF8574 diode-protected inputs (IN1-IN8):
+  #   8-zone panels:  output1..output2 = panel OUT1..OUT2; output3..output8 = spare AUX inputs
+  #   16-zone panels: output1..output4 = panel OUT1..OUT4; output5..output8 = spare AUX inputs
+  output1:
+    name: "Alarm Output 1"
+  output2:
+    name: "Alarm Output 2"
+  output3:
+    name: "Alarm Output 3"
+  output4:
+    name: "Alarm Output 4"
+  output5:
+    name: "Alarm Aux Input 5"
+  output6:
+    name: "Alarm Aux Input 6"
+  output7:
+    name: "Alarm Aux Input 7"
+  output8:
+    name: "Alarm Aux Input 8"
   # Optional diagnostic bit (8-zone 0x0800 / 16-zone b17):
   # test2:
   #   name: "Alarm Test 2"

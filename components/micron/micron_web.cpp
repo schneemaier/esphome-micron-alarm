@@ -148,7 +148,7 @@ void MicronWebHandler::handleRequest(AsyncWebServerRequest *request) {
 }
 
 void MicronWebHandler::handle_state_(AsyncWebServerRequest *request) {
-  char buf[640];
+  char buf[704];
   this->micron_->format_web_state_json(
       buf, sizeof(buf), App.get_name().c_str(), is_web_ota_enabled_(), get_free_heap_bytes_());
   request->send(200, ESPHOME_F("application/json"), buf);

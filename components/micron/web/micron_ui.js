@@ -31,6 +31,7 @@
   let logLines = [];
   const MAX_LOGS = 500;
   const zoneNames = {};
+  const outNames = {};
   let lastState = null;
   let otaEnabled = true;
   let audioCtx = null;
@@ -344,7 +345,37 @@
     }
     $("dipHint").textContent = "Mask: " + hex(pm, 1) + " (YAML default: " + hex((d.dpm | 0) & 0x0f, 1) + ") — saved to flash";
 
+    // Optional 8-channel PCF8574 expander inputs (hidden when not installed)
+    const expCard = $("expCard");
+    const exOn = !!d.ex;
+    if (expCard) {
+      expCard.style.display = exOn ? "" : "none";
+      if (exOn) {
+        const ea = (d.ea | 0) || 0x20;
+        const ov = (d.ov | 0) & 0xff;
+        const chip = ea >= 0x38 && ea <= 0x3f ? "PCF8574A" : "PCF8574";
+        $("expAddr").textContent = chip + " @ " + hex(ea, 2);
+        const pgmMax = bt === 16 ? 4 : bt === 8 ? 2 : 0;
+        for (let i = 0; i < 8; i++) {
+          const el = $("exp" + i);
+          if (!el) continue;
+          const active = ((ov >> i) & 1) !== 0;
+          el.classList.toggle("on", active);
+          const defLbl = pgmMax ? (i < pgmMax ? "OUT" + (i + 1) : "AUX" + (i + 1)) : "IN" + (i + 1);
+          const nm = outNames[i + 1];
+          el.title = nm ? ("IN" + (i + 1) + ": " + nm + (active ? " (ACTIVE)" : " (Idle)")) : (defLbl + (active ? " (ACTIVE)" : " (Idle)"));
+          const sp = el.querySelector(".en");
+          if (sp) sp.textContent = defLbl;
+          const stEl = el.querySelector(".es");
+          if (stEl) stEl.textContent = active ? "ON" : "OFF";
+        }
+      }
+    }
+
     // Diagnostics
+    const br = d.br | 0;
+    $("dHw").textContent = br === 2 ? "Rev 2.0 (Active)" : br === 3 ? "Rev 2.0 (Passive)" : "Rev 1.0 (Passive)";
+    $("dExp").textContent = exOn ? (((d.ea | 0) >= 0x38 ? "PCF8574A @ " : "PCF8574 @ ") + hex((d.ea | 0) || 0x20, 2)) : "Not installed";
     $("dBoard").textContent = bt ? bt + "-Zone" : "Unknown";
     $("dSiren").textContent = d.sr < 0 ? "N/A" : d.sr ? "ACTIVE" : "Idle";
     $("dSiren").className = "dv" + (d.sr === 1 ? " err" : "");
@@ -527,6 +558,12 @@
               const t = document.querySelector(`#z${z} title`);
               if (t) t.textContent = `Zone ${z}: ${s.name}`;
             }
+          }
+          const om = s.id.match(/(?:output|out|pgm|aux)[_-]?([1-8])\b/i) ||
+                     s.name.match(/\b(?:output|out|pgm|aux)\s*([1-8])\b/i);
+          if (om) {
+            const oi = parseInt(om[1], 10);
+            if (oi >= 1 && oi <= 8) outNames[oi] = s.name;
           }
         }
       } catch (_) {}
@@ -720,6 +757,11 @@ button.sm{padding:4px 9px;font-size:11.5px}
 .dips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .dip{display:flex;align-items:center;justify-content:center;gap:6px;background:#0f172a;border:1px solid var(--bd);border-radius:8px;padding:7px 6px;cursor:pointer;font-weight:700;font-size:12.5px}
 .dip input{accent-color:var(--ac);width:15px;height:15px}
+.exps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:480px){.exps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.exp-ch{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0f172a;border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:12px;transition:border-color .15s,background .15s}
+.exp-ch .en{font-weight:700;color:var(--mu)}.exp-ch .es{font:700 10.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#64748b}
+.exp-ch.on{background:rgba(56,189,248,.16);border-color:var(--ac)}.exp-ch.on .en{color:#e0f2fe}.exp-ch.on .es{color:var(--ac)}
 .dg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;font-size:12px}
 @media(max-width:520px){.dg{grid-template-columns:1fr}}
 .di{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid rgba(51,65,85,.6)}
@@ -833,11 +875,27 @@ button.sm{padding:4px 9px;font-size:11.5px}
         <div class="sub" id="dipHint">Mask saved to flash across reboots</div>
       </div>
 
+      <div class="card" id="expCard" style="display:none">
+        <h2><span>Expander Inputs (IN1–IN8)</span><span class="sub" id="expAddr">PCF8574 @ 0x20</span></h2>
+        <div class="exps">
+          <div class="exp-ch" id="exp0"><span class="en">IN1</span><span class="es">OFF</span></div>
+          <div class="exp-ch" id="exp1"><span class="en">IN2</span><span class="es">OFF</span></div>
+          <div class="exp-ch" id="exp2"><span class="en">IN3</span><span class="es">OFF</span></div>
+          <div class="exp-ch" id="exp3"><span class="en">IN4</span><span class="es">OFF</span></div>
+          <div class="exp-ch" id="exp4"><span class="en">IN5</span><span class="es">OFF</span></div>
+          <div class="exp-ch" id="exp5"><span class="en">IN6</span><span class="es">OFF</span></div>
+          <div class="exp-ch" id="exp6"><span class="en">IN7</span><span class="es">OFF</span></div>
+          <div class="exp-ch" id="exp7"><span class="en">IN8</span><span class="es">OFF</span></div>
+        </div>
+      </div>
+
       <div class="card">
         <h2><span>Bus &amp; System Diagnostics</span><button type="button" class="sec sm" id="btnRef">Refresh</button></h2>
         <div class="dg">
           <div class="di"><span class="dk">State</span><span class="dv" id="dState">—</span></div>
           <div class="di"><span class="dk">Panel</span><span class="dv" id="dBoard">—</span></div>
+          <div class="di"><span class="dk">Hardware</span><span class="dv" id="dHw">—</span></div>
+          <div class="di"><span class="dk">Expander</span><span class="dv" id="dExp">—</span></div>
           <div class="di"><span class="dk">Siren</span><span class="dv" id="dSiren">—</span></div>
           <div class="di"><span class="dk">Status / Subframes</span><span class="dv" id="dRaw">—</span></div>
           <div class="di"><span class="dk">Blinking Mask</span><span class="dv" id="dBlink">—</span></div>

@@ -5,13 +5,15 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import automation
 from esphome import pins
-from esphome.components import binary_sensor, switch, text_sensor
+from esphome.components import binary_sensor, i2c, switch, text_sensor
 from esphome.cpp_helpers import gpio_pin_expression
 
 from esphome.const import (
     CONF_ID,
     CONF_CLOCK_PIN,
     CONF_DATA_PIN,
+    CONF_INVERTED,
+    CONF_NUMBER,
     DEVICE_CLASS_OCCUPANCY,
     DEVICE_CLASS_POWER,
     DEVICE_CLASS_PROBLEM,
@@ -39,6 +41,11 @@ CONF_DATA_IN_PIN = "data_in_pin"
 CONF_DATA_OUT_PIN = "data_out_pin"
 CONF_SIREN_IN_PIN = "siren_in_pin"
 CONF_SIREN_OUT_PIN = "siren_out_pin"
+CONF_BOARD_REVISION = "board_revision"
+CONF_I2C_ID = "i2c_id"
+CONF_EXPANDER_ADDRESS = "expander_address"
+CONF_EXPANDER_INVERTED = "expander_inverted"
+CONF_EXPANDER_CONNECTED = "expander_connected"
 CONF_KEYPAD_PARTITIONS = "keypad_partitions"
 CONF_KEYPAD_PARTITION_A = "keypad_partition_a"
 CONF_KEYPAD_PARTITION_B = "keypad_partition_b"
@@ -47,6 +54,75 @@ CONF_KEYPAD_PARTITION_D = "keypad_partition_d"
 CONF_WEB_UI = "web_ui"
 
 CONF_PRESS_KEYS = "keys"
+
+_BOARD_REVISION_ALIASES = {
+    "rev1": "rev1",
+    "rev1.0": "rev1",
+    "1": "rev1",
+    "1.0": "rev1",
+    "rev2": "rev2",
+    "rev2.0": "rev2",
+    "2": "rev2",
+    "2.0": "rev2",
+    "rev2_passive": "rev2_passive",
+    "rev2-passive": "rev2_passive",
+    "rev2.0_passive": "rev2_passive",
+    "2_passive": "rev2_passive",
+    "2-passive": "rev2_passive",
+}
+
+_BOARD_REVISION_CODES = {
+    "rev1": 1,          # BOARD_REV1_PASSIVE (passive 10k/3k dividers, no expander)
+    "rev2": 2,          # BOARD_REV2_ACTIVE  (active NPN Q3/Q4, optional PCF8574)
+    "rev2_passive": 3,  # BOARD_REV2_PASSIVE (Rev 2 passive fallback, optional PCF8574)
+}
+
+
+def _validate_board_revision(value):
+    if isinstance(value, bool):
+        raise cv.Invalid("board_revision must be 'rev1', 'rev2', or 'rev2_passive'")
+    key = str(value).strip().lower()
+    if key in _BOARD_REVISION_ALIASES:
+        return _BOARD_REVISION_ALIASES[key]
+    raise cv.Invalid(
+        f"Invalid board_revision '{value}' (expected 'rev1', 'rev2', or 'rev2_passive')"
+    )
+
+
+def _apply_board_revision_pin_defaults(config):
+    """Apply default clock_pin/data_in_pin inversion from board_revision unless explicitly overridden."""
+    if not isinstance(config, dict):
+        return config
+    cfg = dict(config)
+    rev = _validate_board_revision(cfg.get(CONF_BOARD_REVISION, "rev1"))
+    cfg[CONF_BOARD_REVISION] = rev
+    # Rev 1.0 and Rev 2.0 passive fallback use non-inverting 10k/3k dividers on active-LOW bus -> inverted: True.
+    # Rev 2.0 active NPN Q3/Q4 stages invert the bus in hardware -> inverted: False.
+    default_inverted = rev != "rev2"
+    for pin_key in (CONF_CLOCK_PIN, CONF_DATA_IN_PIN):
+        if pin_key not in cfg or cfg[pin_key] is None:
+            continue
+        pin_val = cfg[pin_key]
+        if isinstance(pin_val, dict):
+            if CONF_INVERTED not in pin_val:
+                pin_copy = dict(pin_val)
+                pin_copy[CONF_INVERTED] = default_inverted
+                cfg[pin_key] = pin_copy
+            elif bool(pin_val[CONF_INVERTED]) != default_inverted:
+                _LOGGER.warning(
+                    "micron: %s specifies inverted=%s, overriding board_revision '%s' default (inverted=%s)",
+                    pin_key,
+                    pin_val[CONF_INVERTED],
+                    rev,
+                    default_inverted,
+                )
+        else:
+            cfg[pin_key] = {
+                CONF_NUMBER: pin_val,
+                CONF_INVERTED: default_inverted,
+            }
+    return cfg
+
 
 _PARTITION_BITS = {
     "A": 0x01,  # DIP 1 (C11)
@@ -134,6 +210,8 @@ CONF_ZONE_14 = "zone14"
 CONF_ZONE_15 = "zone15"
 CONF_ZONE_16 = "zone16"
 
+CONF_OUTPUT_KEYS = tuple(f"output{i}" for i in range(1, 9))
+
 CONF_KEYPAD = "keypad"
 CONF_KEYPAD_HEX = "keypadhex"
 CONF_STATUS = "status"
@@ -143,14 +221,19 @@ CONF_NIGHT_ARMED = "night"
 CONF_TEST_2 = "test2"
 
 CONFIG_SCHEMA = cv.All(
+    _apply_board_revision_pin_defaults,
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(MicronComponent),
+            cv.Optional(CONF_BOARD_REVISION, default="rev1"): _validate_board_revision,
             cv.Required(CONF_CLOCK_PIN): cv.All(pins.internal_gpio_input_pin_schema),
             cv.Required(CONF_DATA_IN_PIN): cv.All(pins.internal_gpio_input_pin_schema),
             cv.Required(CONF_DATA_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
             cv.Optional(CONF_SIREN_IN_PIN): cv.All(pins.internal_gpio_input_pin_schema),
             cv.Optional(CONF_SIREN_OUT_PIN): cv.All(pins.internal_gpio_output_pin_schema),
+            cv.Optional(CONF_I2C_ID): cv.use_id(i2c.I2CBus),
+            cv.Optional(CONF_EXPANDER_ADDRESS, default=0x20): cv.i2c_address,
+            cv.Optional(CONF_EXPANDER_INVERTED, default=True): cv.boolean,
             cv.Optional(CONF_WEB_UI, default=True): cv.boolean,
             cv.Optional(CONF_KEYPAD_PARTITIONS, default=0x0F): _validate_keypad_partitions,
             cv.Optional(CONF_KEYPAD_PARTITION_A): switch.switch_schema(
@@ -174,6 +257,10 @@ CONFIG_SCHEMA = cv.All(
                 icon="mdi:alpha-d-box-outline",
             ),
             cv.Optional(CONF_CONNECTED): binary_sensor.binary_sensor_schema(
+                device_class = DEVICE_CLASS_CONNECTIVITY,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_EXPANDER_CONNECTED): binary_sensor.binary_sensor_schema(
                 device_class = DEVICE_CLASS_CONNECTIVITY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
@@ -315,6 +402,12 @@ CONFIG_SCHEMA = cv.All(
                 device_class = DEVICE_CLASS_OCCUPANCY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
+            **{
+                cv.Optional(out_key): binary_sensor.binary_sensor_schema(
+                    icon="mdi:electric-switch",
+                )
+                for out_key in CONF_OUTPUT_KEYS
+            },
         }
     ).extend(cv.polling_component_schema("60s"))#.extend(cv.COMPONENT_SCHEMA)
 )
@@ -326,6 +419,8 @@ async def to_code(config):
 
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
+
+    cg.add(var.set_board_revision(_BOARD_REVISION_CODES[config[CONF_BOARD_REVISION]]))
 
     pin_clock = await gpio_pin_expression(config[CONF_CLOCK_PIN])
     cg.add(var.set_pin_clock(pin_clock))
@@ -339,6 +434,14 @@ async def to_code(config):
     if CONF_SIREN_OUT_PIN in config:
         pin_siren_out = await gpio_pin_expression(config[CONF_SIREN_OUT_PIN])
         cg.add(var.set_pin_siren_out(pin_siren_out))
+
+    if CONF_I2C_ID in config:
+        cg.add_define("USE_MICRON_I2C")
+        bus = await cg.get_variable(config[CONF_I2C_ID])
+        cg.add(var.set_i2c_bus(bus))
+        exp_addr = config[CONF_EXPANDER_ADDRESS]
+        cg.add(var.set_expander_address(exp_addr, exp_addr == 0x20))
+        cg.add(var.set_expander_inverted(config[CONF_EXPANDER_INVERTED]))
 
     if not config[CONF_WEB_UI]:
         cg.add_define("MICRON_DISABLE_WEB_UI")
@@ -361,6 +464,15 @@ async def to_code(config):
     if CONF_CONNECTED in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_CONNECTED])
         cg.add(var.set_connected_binary_sensor(sens))
+
+    if CONF_EXPANDER_CONNECTED in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_EXPANDER_CONNECTED])
+        cg.add(var.set_expander_connected_binary_sensor(sens))
+
+    for idx, out_key in enumerate(CONF_OUTPUT_KEYS):
+        if out_key in config:
+            sens = await binary_sensor.new_binary_sensor(config[out_key])
+            cg.add(var.set_output_binary_sensor(idx, sens))
 
     if CONF_M in config:
         sens = await binary_sensor.new_binary_sensor(config[CONF_M])

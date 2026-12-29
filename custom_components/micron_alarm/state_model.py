@@ -10,6 +10,7 @@ from .const import (
     BEEP_KEYS,
     BLINK_MIN_TRANSITIONS,
     BLINK_WINDOW_SECONDS,
+    OUTPUT_KEYS,
     PANEL_TYPE_8ZONE,
     PANEL_TYPE_16ZONE,
     PANEL_TYPE_AUTO,
@@ -56,6 +57,7 @@ class MicronDisplayModel:
         self._binary: dict[str, _SlotHistory] = {}
         self._text: dict[str, str] = {}
         self._zone_names: dict[int, str] = {}
+        self._output_names: dict[int, str] = {}
         self._beep_rise_times: deque[float] = deque(maxlen=12)
         self._last_beep_active: float | None = None
         self._prev_armed_parts: set[str] = set()
@@ -70,6 +72,10 @@ class MicronDisplayModel:
     def set_zone_name(self, zone_num: int, friendly_name: str) -> None:
         if 1 <= zone_num <= 16 and friendly_name:
             self._zone_names[zone_num] = friendly_name
+
+    def set_output_name(self, output_num: int, friendly_name: str) -> None:
+        if 1 <= output_num <= 8 and friendly_name:
+            self._output_names[output_num] = friendly_name
 
     def update_binary(self, slot: str, is_on: bool, now: float, record_transition: bool = True) -> None:
         hist = self._binary.get(slot)
@@ -249,6 +255,20 @@ class MicronDisplayModel:
         for part in active_parts:
             beeps[part] = self.slot_is_active(f"beep{part}", now)
 
+        exp_hist = self._binary.get("expander_connected")
+        expander_connected: bool | None = exp_hist.current if exp_hist is not None else None
+
+        outputs: dict[str, bool] = {}
+        active_outputs: list[int] = []
+        if expander_connected is not False:
+            for key in OUTPUT_KEYS:
+                slot = f"output{key}"
+                if slot in self._entity_map or slot in self._binary:
+                    is_on = self.slot_is_active(slot, now)
+                    outputs[key] = is_on
+                    if is_on:
+                        active_outputs.append(int(key))
+
         return {
             "panel_type": panel_type,
             "zones_count": zones_count,
@@ -267,6 +287,10 @@ class MicronDisplayModel:
             "lock": lock_state,
             "beeps": beeps,
             "beep_active": any(beeps.values()),
+            "expander_connected": expander_connected,
+            "outputs": outputs,
+            "active_outputs": active_outputs,
+            "output_names": {str(k): v for k, v in self._output_names.items() if str(k) in outputs},
             "keypad_history": self._text.get("keypad", ""),
             "keypad_hex": self._text.get("keypadhex", ""),
             "raw_status": self._text.get("status", ""),

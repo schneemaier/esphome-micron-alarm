@@ -641,12 +641,14 @@ namespace esphome
 
       int n = snprintf(
           buf, buf_size,
-          "{\"v\":\"%s\",\"ok\":%u,\"bt\":%u,\"st\":%" PRIu32 ",\"bl\":%" PRIu32
+          "{\"v\":\"%s\",\"br\":%u,\"ok\":%u,\"bt\":%u,\"st\":%" PRIu32 ",\"bl\":%" PRIu32
           ",\"pa\":%u,\"pb\":%u,\"sf\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
           "],\"bp\":%u,\"bc\":%" PRIu32 ",\"am\":%u"
-          ",\"pm\":%u,\"dpm\":%u,\"sr\":%d,\"pk\":%" PRIu32 ",\"gl\":%" PRIu32
+          ",\"pm\":%u,\"dpm\":%u,\"sr\":%d,\"ex\":%u,\"ea\":%u,\"om\":%u,\"ov\":%u"
+          ",\"pk\":%" PRIu32 ",\"gl\":%" PRIu32
           ",\"cs\":%" PRIu32 ",\"up\":%" PRIu32 ",\"hp\":%" PRIu32 ",\"ota\":%u,\"nm\":\"",
           MICRON_COMPONENT_VERSION,
+          static_cast<unsigned>(this->board_revision_),
           connected ? 1U : 0U,
           static_cast<unsigned>(board_type),
           connected ? raw_status : 0U,
@@ -663,6 +665,10 @@ namespace esphome
           static_cast<unsigned>(this->partition_mask_ & 0x0FU),
           static_cast<unsigned>(this->default_partition_mask_ & 0x0FU),
           siren_val,
+          this->expander_present_ ? 1U : 0U,
+          this->expander_present_ ? static_cast<unsigned>(this->expander_address_) : 0U,
+          static_cast<unsigned>(this->expander_configured_mask_),
+          this->expander_present_ ? static_cast<unsigned>(this->expander_state_mask_) : 0U,
           packets,
           glitches,
           commands_sent,
@@ -695,6 +701,106 @@ namespace esphome
     void MicronComponent::setup_web_ui_() {}
 #endif
 
+    void MicronComponent::publish_expander_outputs_(uint8_t new_state, bool force) {
+      const uint8_t diff = force ? 0xFFU : static_cast<uint8_t>(new_state ^ this->expander_state_mask_);
+      this->expander_state_mask_ = new_state;
+      this->has_published_expander_ = true;
+      for (uint8_t i = 0; i < MICRON_EXPANDER_INPUT_COUNT; i++) {
+        if (this->output_binary_sensors_[i] != nullptr && ((diff >> i) & 1U) != 0) {
+          this->output_binary_sensors_[i]->publish_state(((new_state >> i) & 1U) != 0);
+        }
+      }
+    }
+
+    void MicronComponent::probe_expander_() {
+      this->expander_present_ = false;
+      this->expander_error_streak_ = 0;
+      this->expander_state_mask_ = 0;
+      this->has_published_expander_ = false;
+
+#ifdef USE_MICRON_I2C
+      if (this->i2c_bus_ != nullptr) {
+        const uint8_t init_input_mask = 0xFFU; // PCF8574 quasi-bidirectional: write 1s to enable inputs P0..P7
+        uint8_t tried_addr = this->expander_address_;
+        i2c::ErrorCode err = this->i2c_bus_->write(tried_addr, &init_input_mask, 1, true);
+        if (err != i2c::ERROR_OK && this->expander_allow_alt_addr_ &&
+            tried_addr != MICRON_PCF8574A_ALT_ADDR) {
+          i2c::ErrorCode alt_err = this->i2c_bus_->write(MICRON_PCF8574A_ALT_ADDR, &init_input_mask, 1, true);
+          if (alt_err == i2c::ERROR_OK) {
+            this->expander_address_ = MICRON_PCF8574A_ALT_ADDR;
+            err = i2c::ERROR_OK;
+          }
+        }
+
+        if (err == i2c::ERROR_OK) {
+          this->expander_present_ = true;
+          this->last_expander_poll_ms_ = millis();
+          uint8_t raw = 0xFFU;
+          if (this->i2c_bus_->read(this->expander_address_, &raw, 1) == i2c::ERROR_OK) {
+            const uint8_t state = this->expander_inverted_ ? static_cast<uint8_t>(~raw) : raw;
+            this->publish_expander_outputs_(state, true);
+          }
+          ESP_LOGI(TAG, "PCF8574 I2C expander detected at 0x%02X (8 inputs enabled, %s)",
+                   this->expander_address_,
+                   this->expander_inverted_ ? "active-LOW" : "active-HIGH");
+        } else {
+          ESP_LOGI(TAG, "PCF8574 I2C expander not detected (tried 0x%02X%s) — continuing without expander",
+                   tried_addr,
+                   (this->expander_allow_alt_addr_ && tried_addr != MICRON_PCF8574A_ALT_ADDR) ? "/0x38" : "");
+        }
+      }
+#endif
+
+      if (this->expander_connected_binary_sensor_ != nullptr) {
+        this->expander_connected_binary_sensor_->publish_state(this->expander_present_);
+      }
+    }
+
+    void MicronComponent::poll_expander_(uint32_t now_ms) {
+#ifdef USE_MICRON_I2C
+      if (!this->expander_present_ || this->i2c_bus_ == nullptr) {
+        return;
+      }
+      if ((now_ms - this->last_expander_poll_ms_) < MICRON_EXPANDER_POLL_MS) {
+        return;
+      }
+      this->last_expander_poll_ms_ = now_ms;
+
+      uint8_t raw = 0xFFU;
+      if (this->i2c_bus_->read(this->expander_address_, &raw, 1) == i2c::ERROR_OK) {
+        this->expander_error_streak_ = 0;
+        const uint8_t state = this->expander_inverted_ ? static_cast<uint8_t>(~raw) : raw;
+        this->publish_expander_outputs_(state, !this->has_published_expander_);
+      } else {
+        if (this->expander_error_streak_ < 255) {
+          this->expander_error_streak_++;
+        }
+        if (this->expander_error_streak_ >= MICRON_EXPANDER_MAX_ERROR_STREAK) {
+          ESP_LOGW(TAG, "PCF8574 I2C expander at 0x%02X stopped responding (%u errors) — disabling polling",
+                   this->expander_address_, static_cast<unsigned>(this->expander_error_streak_));
+          this->expander_present_ = false;
+          if (this->expander_connected_binary_sensor_ != nullptr) {
+            this->expander_connected_binary_sensor_->publish_state(false);
+          }
+        }
+      }
+#else
+      (void) now_ms;
+#endif
+    }
+
+    static const char *board_revision_str_(uint8_t rev) {
+      switch (rev) {
+        case MICRON_BOARD_REV2_ACTIVE:
+          return "Rev 2.0 (active NPN bus inputs)";
+        case MICRON_BOARD_REV2_PASSIVE:
+          return "Rev 2.0 (passive divider fallback)";
+        case MICRON_BOARD_REV1_PASSIVE:
+        default:
+          return "Rev 1.0 (passive dividers)";
+      }
+    }
+
     void MicronComponent::setup()
     {
       ESP_LOGCONFIG(TAG, "Setting up Micron...");
@@ -706,6 +812,9 @@ namespace esphome
         this->pin_siren_out_->setup();
         this->pin_siren_out_->digital_write(false);
       }
+
+      // Probe optional PCF8574 / PCF8574A expander before attaching bus interrupts
+      this->probe_expander_();
 
       // Restore 16-zone virtual DIP / keypad partition mask from flash (falls back to YAML default)
       this->partition_pref_ = global_preferences->make_preference<uint8_t>(this->preference_hash_, true);
@@ -734,11 +843,35 @@ namespace esphome
 
     void MicronComponent::dump_config() {
       ESP_LOGCONFIG(TAG, "Micron (v%s):", MICRON_COMPONENT_VERSION);
+      ESP_LOGCONFIG(TAG, "  Board Revision: %s", board_revision_str_(this->board_revision_));
       LOG_PIN("  Pin Clock: ", this->pin_clock_);
       LOG_PIN("  Pin Data: ", this->pin_data_);
       LOG_PIN("  Pin Data Out: ", this->pin_data_out_);
       LOG_PIN("  Pin Siren In: ", this->pin_siren_);
       LOG_PIN("  Pin Siren Out: ", this->pin_siren_out_);
+#ifdef USE_MICRON_I2C
+      if (this->i2c_bus_ != nullptr) {
+        if (this->expander_present_) {
+          ESP_LOGCONFIG(TAG, "  I2C Expander: PCF8574 detected at 0x%02X (%s, 8 inputs)",
+                        this->expander_address_,
+                        this->expander_inverted_ ? "active-LOW" : "active-HIGH");
+        } else {
+          ESP_LOGCONFIG(TAG, "  I2C Expander: Not detected (optional, skipped)");
+        }
+      } else {
+        ESP_LOGCONFIG(TAG, "  I2C Expander: Not configured");
+      }
+#else
+      ESP_LOGCONFIG(TAG, "  I2C Expander: Not configured");
+#endif
+      LOG_BINARY_SENSOR("  ", "Expander Connected", this->expander_connected_binary_sensor_);
+      for (uint8_t i = 0; i < MICRON_EXPANDER_INPUT_COUNT; i++) {
+        if (this->output_binary_sensors_[i] != nullptr) {
+          char lbl[12];
+          snprintf(lbl, sizeof(lbl), "Output %u", static_cast<unsigned>(i + 1U));
+          LOG_BINARY_SENSOR("  ", lbl, this->output_binary_sensors_[i]);
+        }
+      }
       ESP_LOGCONFIG(TAG, "  Keypad Partitions (16-zone DIP 1-4): 0x%X (A:%u B:%u C:%u D:%u, YAML default: 0x%X)",
                     this->partition_mask_,
                     (this->partition_mask_ >> 0) & 1U,
@@ -798,6 +931,9 @@ namespace esphome
         beep_pulse_count = this->store_.beep_pulse_count;
       }
 
+      const uint32_t now_ms = millis();
+      this->poll_expander_(now_ms);
+
       const bool siren_active = (this->pin_siren_ != nullptr) && this->pin_siren_->digital_read();
       if (this->siren_binary_sensor_ && this->pin_siren_ != nullptr) {
         this->siren_binary_sensor_->publish_state(siren_active);
@@ -818,7 +954,6 @@ namespace esphome
         this->board_identified_logged_ = true;
       }
 
-      uint32_t now_ms = millis();
       bool is_connected = (now_ms - last_packet_ms) < MICRON_CLOCK_TIMEOUT_MS;
       bool blink_on = ((now_ms / MICRON_BLINK_HALF_PERIOD_MS) & 1U) != 0;
       uint32_t status = is_connected ? (raw_status | (blink_on ? raw_blinking : 0U)) : 0U;

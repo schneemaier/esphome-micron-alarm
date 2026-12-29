@@ -104,7 +104,18 @@ def _match_binary_sensor(desc: EntityDescriptor) -> str | None:
         if re.search(r"\bbeep\s*1\b|\bbeep1\b", text):
             return "beepB_legacy"
 
-    # 4. System indicators
+    # 4. Optional PCF8574 expander connection & 8-channel inputs (output1..output8 / pgm1..8 / aux1..8)
+    for text in candidates:
+        if re.search(r"\bexpander\b.*\bconnected\b|\bconnected\b.*\bexpander\b|\bexpander\s+status\b", text):
+            return "expander_connected"
+        m = re.search(r"\b(?:output|out|pgm|aux)\s*([1-8])\b", text)
+        if m:
+            return f"output{m.group(1)}"
+        m = re.search(r"\b(?:output|out|pgm|aux)([1-8])\b", text)
+        if m:
+            return f"output{m.group(1)}"
+
+    # 5. System indicators
     for text in candidates:
         if re.search(r"\bconnected\b", text):
             return "connected"
